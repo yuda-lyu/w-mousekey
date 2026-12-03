@@ -21,6 +21,24 @@ function stripComments(s) {
     return s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<!:)\/\/.*$/gm, '')
 }
 
+//自位置i起第一個{至其配對之}(含), 供取hook本體; 回傳{ body, end }
+function braceBlock(src, i) {
+    let open = src.indexOf('{', i)
+    let depth = 0
+    for (let k = open; k < src.length; k++) {
+        if (src[k] === '{') {
+            depth++
+        }
+        else if (src[k] === '}') {
+            depth--
+            if (depth === 0) {
+                return { body: src.slice(open, k + 1), end: k }
+            }
+        }
+    }
+    return { body: '', end: -1 }
+}
+
 function listMjs(dir, acc = []) {
     for (let ent of fs.readdirSync(dir, { withFileTypes: true })) {
         let fp = path.join(dir, ent.name)
@@ -332,23 +350,8 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
         assert.ok(i >= 0, '缺before')
         assert.strictEqual(src.indexOf('before(', i + 1), -1, '應只有一個取得用before')
         assert.ok(iSub < i && i < iIt6, 'before須在R07-6子describe內且先於R07-6之it')
-        let open = src.indexOf('{', i)
-        let depth = 0
-        let end = -1
-        for (let k = open; k < src.length; k++) {
-            if (src[k] === '{') {
-                depth++
-            }
-            else if (src[k] === '}') {
-                depth--
-                if (depth === 0) {
-                    end = k
-                    break
-                }
-            }
-        }
-        assert.ok(end > open)
-        let body = src.slice(open, end + 1)
+        let { body, end } = braceBlock(src, i)
+        assert.ok(end > i)
         let iT = body.indexOf('this.timeout(PW_INSTALL_BUDGET_MS + 60000)')
         let iA = body.indexOf('await ensurePwBrowserOrSkip()')
         assert.ok(iT >= 0, 'before須設this.timeout(PW_INSTALL_BUDGET_MS + 60000)')
@@ -398,6 +401,25 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
         for (let s of ['launch({ autoInstall: true })', 'o.autoInstall = true', '{ \'autoInstall\': !0 }']) {
             assert.ok(re.test(s), '防空集合: 正則須能命中正例 ' + s)
         }
+    })
+
+    it('PI-7c 接線(結構): unit-compare(headless shell)之第一個before先this.timeout(預算+60000)再await ensurePwBrowserOrSkip()且僅以離線原因略過, 啟動在其後之before', function () {
+        //spec: 規則R08第5點(新增啟動受管瀏覽器之測試檔須於其第一個before取得, 比照PI-7補接線檢查); 取得失敗不得靜默略過
+        let src = stripComments(fs.readFileSync(path.join(testDir, 'unit-compare.test.mjs'), 'utf8'))
+        let i = src.indexOf('before(')
+        assert.ok(i >= 0, '缺before')
+        let { body, end } = braceBlock(src, i)
+        assert.ok(end > i)
+        let iT = body.indexOf('this.timeout(PW_INSTALL_BUDGET_MS + 60000)')
+        let iA = body.indexOf('await ensurePwBrowserOrSkip()')
+        assert.ok(iT >= 0 && iA >= 0 && iT < iA, '第一個before須先this.timeout(PW_INSTALL_BUDGET_MS + 60000)再await ensurePwBrowserOrSkip()')
+        assert.ok(/let reason = await ensurePwBrowserOrSkip\(\)\s*\n/.test(body), '取得結果須直接賦給reason(不得接.catch等吞錯之鏈)')
+        assert.ok(/if\s*\(\s*reason\s*\)\s*\{\s*this\.skip\(\)\s*\}/.test(body), '略過須以離線之reason為條件')
+        assert.ok(!/\bcatch\b/.test(body), '取得之before不得有catch')
+        assert.strictEqual((src.match(/\bensurePwBrowser(OrSkip)?\b/g) || []).length, 2, 'import一處+before一處')
+        let iLaunch = src.search(/await launchHeadlessBrowser\b/) //以正則寫, 本檔字面不被R07-4算作呼叫點
+        let iBefore2 = src.lastIndexOf('before(', iLaunch)
+        assert.ok(iLaunch > end && iBefore2 > end, '啟動須在取得之before之後的另一個before')
     })
 
     it('PI-8 真路徑(不用替身): 空瀏覽器夾+不通之下載主機+非離線 → 取得失敗即拋錯而非略過, 瀏覽器夾無任何完成之安裝產物', async function () {

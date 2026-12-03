@@ -63,15 +63,52 @@ function recorderScript() {
     }
 }
 
-//本套件測試啟動瀏覽器之唯一入口(5個測試檔各於before呼叫一次): 一律經w-playwright(其於每次啟動合併出恰一串--disable-features並含守門功能AutofillAiWalletPrivatePasses,
-//避免Chromium 153起每啟動一個根行程即以錯誤密碼呼叫一次LogonUser而鎖住目前使用者之帳號); 須有頭真Chrome(AHK之OS層輸入與桌面截圖須見得到視窗), 故須安裝Google Chrome
-export async function launchBrowser() {
-    let browser = await wpw.launchChromium({ headless: false, channel: 'chrome' })
+//實機測試開關(規則R09): 需有頭真Chrome(安裝版)與實體滑鼠鍵盤輸入之測試, 預設全套不跑(this.skip並印原因), 只有明設環境變數WMOUSEKEY_REAL_CHROME=1(恰為'1')才跑;
+//本機有人使用時測試不得跳出可見之瀏覽器視窗, 亦不得啟動安裝版Chrome/Edge, 而全庫連動與發布流程直接跑npm test, 故預設即須如此
+export const REAL_CHROME_ENV = 'WMOUSEKEY_REAL_CHROME'
+export const REAL_CHROME_OFF_REASON = `需有頭真Chrome(安裝版)與實體滑鼠鍵盤輸入(AutoHotkey), 預設不跑; 設環境變數${REAL_CHROME_ENV}=1才執行(見README)`
+
+export function isRealChromeOn(env = process.env) {
+    return env[REAL_CHROME_ENV] === '1'
+}
+
+//實機測試之before第一行呼叫: 未啟用即印原因並this.skip()(其後之桌面截圖、AutoHotkey、瀏覽器一概不執行); ctx為mocha之hook環境(this)
+export function skipUnlessRealChrome(ctx, env = process.env, log = console.log) {
+    if (isRealChromeOn(env)) {
+        return
+    }
+    let title = ctx.test && ctx.test.parent && ctx.test.parent.title
+    log(`    [real-chrome] 略過${title ? ` ${title}` : ''}: ${REAL_CHROME_OFF_REASON}`)
+    ctx.skip()
+}
+
+//開測試用分頁: 固定視窗尺寸與倍率, 並注入事件紀錄器
+async function openTestPage(browser) {
     let page = await browser.newPage({
         viewport: { width: 800, height: 400 },
         deviceScaleFactor: 1,
     })
     await page.addInitScript(recorderScript)
+    return page
+}
+
+//本套件測試啟動瀏覽器只有下列兩個入口(其他測試與src不得自行啟動), 一律經w-playwright(其於每次啟動合併出恰一串--disable-features並含守門功能AutofillAiWalletPrivatePasses,
+//避免Chromium 153起每啟動一個根行程即以錯誤密碼呼叫一次LogonUser而鎖住目前使用者之帳號):
+// launchBrowser: 有頭之安裝版Chrome(AHK之OS層輸入與桌面截圖須見得到視窗), 只供需真實桌面之測試(須安裝Google Chrome); 未啟用實機測試開關時拒絕啟動(拋錯, 不啟動);
+//   env供接線測試注入(以替身驗證啟用與未啟用兩路徑), 一般呼叫不帶參數即讀process.env
+// launchHeadlessBrowser: Playwright受管之headless shell(無視窗, 不需安裝版Chrome), 供只驗頁面與影像比對之測試; 其取得見tools/pwInstall.mjs
+export async function launchBrowser({ env = process.env } = {}) {
+    if (!isRealChromeOn(env)) {
+        throw new Error(`拒絕啟動有頭之安裝版Chrome: ${REAL_CHROME_OFF_REASON}`)
+    }
+    let browser = await wpw.launchChromium({ headless: false, channel: 'chrome' })
+    let page = await openTestPage(browser)
+    return { browser, page }
+}
+
+export async function launchHeadlessBrowser() {
+    let browser = await wpw.launchChromium({ headless: true })
+    let page = await openTestPage(browser)
     return { browser, page }
 }
 

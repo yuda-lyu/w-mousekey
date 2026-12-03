@@ -21,7 +21,8 @@ describe('npm pack: 包內容', function () {
     }
 
     before(function () {
-        let r = spawnSync('npm pack --dry-run --json --ignore-scripts', {
+        //--no-update-notifier(本檔之npm pack皆然): npm之每週更新檢查到期時會自行連registry, 測試不得因此外連(規則R09)
+        let r = spawnSync('npm pack --dry-run --json --ignore-scripts --no-update-notifier', {
             cwd: repoDir,
             shell: true,
             windowsHide: true,
@@ -116,7 +117,7 @@ describe('npm pack: 包內容', function () {
             put('package.json', JSON.stringify({ name: 'fixture-pkg', version: '0.0.0' }))
             kept.filter((rel) => rel !== 'package.json').forEach((rel) => put(rel, rel === 'bin/manifest.json' ? '{}' : 'x'))
             dropped.forEach((rel) => put(rel))
-            let r = spawnSync('npm pack --dry-run --json --ignore-scripts', { cwd: fd, shell: true, windowsHide: true, encoding: 'utf8' })
+            let r = spawnSync('npm pack --dry-run --json --ignore-scripts --no-update-notifier', { cwd: fd, shell: true, windowsHide: true, encoding: 'utf8' })
             assert.strictEqual(r.status, 0, r.stderr)
             let j = JSON.parse(r.stdout)
             let info = Array.isArray(j) ? j[0] : Object.values(j)[0]

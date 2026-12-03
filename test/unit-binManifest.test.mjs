@@ -142,7 +142,8 @@ describe(`bin/manifest.json`, function() {
                 fs.mkdirSync(path.dirname(d), { recursive: true })
                 fs.writeFileSync(d, 'MZ')
             }
-            let r = spawnSync('npm pack --dry-run --json --ignore-scripts', { cwd: repoDir, shell: true, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+            //--no-update-notifier: npm之每週更新檢查到期時會自行連registry, 測試不得因此外連(規則R09)
+            let r = spawnSync('npm pack --dry-run --json --ignore-scripts --no-update-notifier', { cwd: repoDir, shell: true, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
             assert.strict.equal(r.status, 0, `npm pack失敗: ${r.stderr}`)
             let j = JSON.parse(r.stdout)
             let info = Array.isArray(j) ? j[0] : Object.values(j)[0] //npm 11以前為陣列, npm 12起為以套件名為鍵之物件

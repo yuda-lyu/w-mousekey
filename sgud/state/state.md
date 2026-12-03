@@ -2,16 +2,28 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.45(本輪未動,新版由使用者發布).
+最近更新:2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.45(本輪未動,新版由使用者發布).
+
+## 預設全套不跳出有頭瀏覽器、不外連(規則R09,mk859,排程第 859 項,2026-12-04;只改測試與文件,`version` 未動)
+
+| 項目 | 現況 | 規則 | 測試 |
+| --- | --- | --- | --- |
+| 預設 `npm test` | 有頭啟動 0、安裝版瀏覽器啟動 0、實體滑鼠鍵盤輸入 0、外連 0(受管瀏覽器已安裝時);瀏覽器只啟動 headless shell 2 次(`unit-compare`、R07-6) | R09 | 手動(`launchGuard.mjs`) |
+| 實機測試開關 | `WMOUSEKEY_REAL_CHROME=1` 才跑 `unit-mousekey`(8 案)、`unit-runScp`(1)、`unit-waitPics`(1)、`unit-ckPic` 實機段(2),共 12 案,否則 pending 並印原因;`launchBrowser()` 未啟用即拒絕 | R09 | `unit-pwWiring`(R07-7,9),`unit-pwOnly`(R07-4) |
+| 改走 headless shell | `unit-compare`(4 案)經 `launchHeadlessBrowser()`,取得依 R08;執行產物寫 `test/_tmp/compare/` | R07,R08,R09 | `unit-compare`,`unit-pwWiring`(R07-8),`unit-pwInstall`(PI-7c) |
+| 替身 | `unit-ckPic` 替身段(3 案,截圖與滑鼠以替身);`fakeDesktop.mjs` 走 headless shell 並自設開關 | R09 | `unit-ckPic` |
+| 外連 | 測試中之 `npm pack` 帶 `--no-update-notifier` | R09 | `unit-npmPack`,`unit-binManifest` |
+| 已知 | `test/imgs/` 內舊的三個產物檔(`screenshot.png`、`cropped_b.png`、`cropped_c.png`)已不再被測試寫入或讀取,2026-12-04 依主控裁示刪除;`unit-screen`、`api-ensureBins` 仍會實際截桌面圖與執行 AutoHotkey 之無輸入腳本(無視窗) | — | — |
+| 實機路徑本輪驗證 | 以替身桌面 12 案過;開關開啟之真實啟動以攔截器擋下確認指向安裝版有頭 Chrome;**真實桌面未重跑**(本機有人使用) | R05,R09 | 手動 |
 
 ## 瀏覽器經 w-playwright(規則R07,pm-mk,排程第 442 項,2026-11-13)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
 | 依賴 | `package.json`:移除 `playwright`(dev),加 `w-playwright ^1.0.1`(dev);`node_modules/w-playwright`=1.0.1,其依賴 `playwright-core` 精確 1.64.1;`src/`,`toolg/` 無任何 Playwright 引用,`toolg/gDistRollup.mjs` 之 external／globals 不需改 | R07 | `unit-pwOnly`(R07-2) |
-| 啟動點 | 唯一入口 `test/tools/helper.mjs` 之 `launchBrowser()`=`wpw.launchChromium({ headless: false, channel: 'chrome' })`;`unit-compare` 改經它;5 個測試檔各啟動一次 | R07 | `unit-pwOnly`(R07-3,4),`unit-pwWiring`(R07-5,6) |
+| 啟動點 | `test/tools/helper.mjs` 兩個入口:`launchBrowser()`(`headless: false, channel: 'chrome'`;4 個實機檔,須開關)、`launchHeadlessBrowser()`(`headless: true`;`unit-compare`);每檔各啟動一次 | R07,R09 | `unit-pwOnly`(R07-3,3b,4),`unit-pwWiring`(R07-5~9) |
 | 替身桌面 | `fakeDesktop.mjs` 改以 `wpw.setBrowserTypeForTest` 強制無頭;4 個桌面測試檔 12 passing(2026-11-13,`badpw` 0→0) | R05,R07 | 手動 |
-| 全庫盤點 | R-PW-ONLY 兩條指令 0 命中(防空集合以 w-playwright `src/_pw.mjs` 為正例);啟動點全集 1 處 | R07 | `unit-pwOnly` |
+| 全庫盤點 | R-PW-ONLY 兩條指令 0 命中(防空集合以 w-playwright `src/_pw.mjs` 為正例);啟動點全集 2 處 | R07 | `unit-pwOnly` |
 | README | 新增〈開發與測試之瀏覽器(經 `w-playwright`)〉:安裝、`ensureChromium()`、離線 `PLAYWRIGHT_BROWSERS_PATH`、真 Chrome 須安裝、守門參數與原因、不支援之環境變數、行為變更 | — | — |
 
 ## 需受管瀏覽器之取得(規則R08,tmk632,排程第 632 項,2026-11-25)
@@ -37,13 +49,13 @@
 | 真實桌面負載試驗(2026-10-30,每組5次,舊=`git archive HEAD`快照+舊測試,每輪前前景確認) | **8壓力行程**:舊2/5次有失敗(3個`after all` hook於30 s逾時+1個連鎖:hook逾時後遲到之`restoreBin`改回環境變數,後檔找不到截圖exe),新0/5(再補5次共0/10);舊+僅加hook逾時修補1/10次(整個`unit-mousekey`7案+`runScp`1案落空,該檔桌面截圖相似度0.53見不到目標圖),新0/10.**阻塞400:1000**、**重度阻塞1500:3000**:舊0/5、新0/5(依規格P7失敗率無從比較).平均單次耗時舊→新:cpu 78.7→29.0 s、lag 27.2→15.1 s、heavy 34.0→15.6 s;案耗時加總縮短約58~65%.新測試在負載下共20次(桌面檔;另無負載煙霧1次)+45次(onTrace測試,含較密阻塞300:500、700:1000)0失敗,每次mocha皆自行退出,壓力行程PID皆回驗已結束 | R05 | 手動(`run-all.sh`之作法見下) |
 | 真實桌面變異(2026-10-30) | 9項(輸入不送達、送錯字元、右鍵當左鍵、雙擊單擊、滾輪反向、sendCombo不送出、ckPic不點擊、runScp不點擊、時序變異「送達延後1500ms」)**新測試全數抓到**:舊/新失敗數 9/10、3/3、1/1、1/1、1/1、1/1、1/2、1/1;**非缺陷之時序變異**舊9/12轉紅、新0/12.舊測試對這些變異之涵蓋不退步,新測試對「輸入不送達」「ckPic不點擊」更強(補點擊送達斷言) | R05 | 手動 |
 
-重跑真實桌面(桌面可用時:工作階段未鎖定、未中斷,開始前 200 秒起至結束無人操作遠端桌面〔Windows 前景鎖〕):`node C:/opensrcOper/tools/quiet-run.mjs --lock-exclusive --name mousekey-desk -- node node_modules/mocha/bin/mocha.js --no-parallel test/unit-mousekey.test.mjs test/unit-runScp.test.mjs test/unit-ckPic.test.mjs test/unit-waitPics.test.mjs --timeout 180000`;負載試驗以`test/tools/loadTrial.mjs --out tmp/<名> --runs 5 --burners 8|--lag 400:1000|--lag 1500:3000 -- <同上mocha參數>`(單次mocha預設逾900秒即判不退出,逾15分之單次須加`--run-max 0`).舊版對照可用`git archive <提交> -o tmp/x.tar`解到`tmp/`副本(`--cwd`),`node_modules`沿父目錄解析;**舊版會盲目鍵入,須加`--guard <前景確認腳本>`**(前景確認腳本之作法:開有頭Chrome載入`test_mousekey.html`,用改造後helper的`waitPageReady`、`waitTargetOnScreen`見到目標圖後才實體點擊並確認mousedown與`#result`,見到目標前不送任何輸入;失敗即停,不得盲跑).長作業以`nohup`detached、單次`--lock-exclusive`內合併跑(`bash`腳本依序執行,最後一段`npm test`以不帶鎖旗標之`quiet-run`取摘要).
+重跑真實桌面(桌面可用時:工作階段未鎖定、未中斷,開始前 200 秒起至結束無人操作遠端桌面〔Windows 前景鎖〕;**須先設 `WMOUSEKEY_REAL_CHROME=1`,否則全部略過(R09)**):主控之安靜執行器 `quiet-run --lock-exclusive --name mousekey-desk -- node node_modules/mocha/bin/mocha.js --no-parallel test/unit-mousekey.test.mjs test/unit-runScp.test.mjs test/unit-ckPic.test.mjs test/unit-waitPics.test.mjs --timeout 180000`;負載試驗以`test/tools/loadTrial.mjs --out tmp/<名> --runs 5 --burners 8|--lag 400:1000|--lag 1500:3000 -- <同上mocha參數>`(單次mocha預設逾900秒即判不退出,逾15分之單次須加`--run-max 0`).舊版對照可用`git archive <提交> -o tmp/x.tar`解到`tmp/`副本(`--cwd`),`node_modules`沿父目錄解析;**舊版會盲目鍵入,須加`--guard <前景確認腳本>`**(前景確認腳本之作法:開有頭Chrome載入`test_mousekey.html`,用改造後helper的`waitPageReady`、`waitTargetOnScreen`見到目標圖後才實體點擊並確認mousedown與`#result`,見到目標前不送任何輸入;失敗即停,不得盲跑).長作業以`nohup`detached、單次`--lock-exclusive`內合併跑(`bash`腳本依序執行,最後一段`npm test`以不帶鎖旗標之`quiet-run`取摘要).
 
 ## 外部執行檔取得與npm包內容(規則R01~R04)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| 外部執行檔 | 依制式規格(`C:\opensrcOper\dspec\外部執行檔之存放下載校驗與離線.md`),A類,釘選模式;8檔在repo`bin/`(`AutoHotkey64.exe`,6個`z*.ahk`,`screenCapture_1.3.2.exe`),不入npm包 | R02 | `api-ensureBins`,`unit-binManifest` |
+| 外部執行檔 | 依制式規格(主控跨套件規格 dspec〈外部執行檔之存放下載校驗與離線〉),A類,釘選模式;8檔在repo`bin/`(`AutoHotkey64.exe`,6個`z*.ahk`,`screenCapture_1.3.2.exe`),不入npm包 | R02 | `api-ensureBins`,`unit-binManifest` |
 | 清單 | `bin/manifest.json`由`toolg/genBinManifest.mjs`產生,釘選提交`949e2af6fbc8ccfe53ff8addb88b61e379eb130b`,8檔sha256與大小(與舊`1bb3f051…`清單逐一相同) | R03 | `unit-binManifest` |
 | 取得入口 | `src/ensureBins.mjs`(轉呼叫wsemi 1.9.27`fsEnsureBins`,`pkgRoot`=本檔上一層,不轉傳`floatingManifestUrl`);`WMousekey.ensureBins`屬性;`mousekey`,`screen`,`recScp`已改經它取得路徑,各取所需之檔 | R02,R04 | `api-ensureBins`(T3~T7,接線) |
 | npm包內容 | 2026-11-02 `npm pack --dry-run` 118檔:`bin/`只有`manifest.json`;無`.exe/.ahk/.bat/.cmd/.chm/.dll/.zip`等外部執行檔類,無`bin-cache/`,無`CLAUDE*.md`,`tmp/`,`.env`;`dist/`,`src/`,`README.md`,`LICENSE`,`SECURITY.md`,`package.json`入包;`sgud/`(3檔),`test/`(31檔,含`test/tools/`9),`docs/`,`toolg/`,`pic/`,`g*.mjs`,`script*`,開發設定檔依dspec原則1隨包;執行期`src/+dist/+bin/`16檔462,076位元組(單檔最大241,465) | R01 | `unit-npmPack`(8案),`unit-binManifest`(T1) |
@@ -54,6 +66,13 @@
 | rollup | `toolg/gDistRollup.mjs`之external/globals補`url`,`stream`,`stream/promises`(原已有`os`,`crypto`,`child_process`);已以`tmp/`重建UMD驗證:`require()`所得物件含`ensureBins`,`ensureBins`之套件根為`dist/`上一層 | R02 | 手動(見經驗) |
 
 ## 驗證紀錄
+
+- 2026-12-04(mk859,排程第 859 項,規則 R09;只改測試與文件,`version` 未動;主機,非沙箱):
+  - `npm test`:117 passing／12 pending／0 failing(12 pending = `unit-mousekey` 8、`unit-ckPic` 實機段 2、`unit-runScp` 1、`unit-waitPics` 1,各印 `[real-chrome] 略過…`).
+  - `launchGuard` 包住全套(npm 快取指空夾):瀏覽器啟動只有 headless shell 2 次,`block-*`/`browser-net` 皆 0.改前同法:安裝版有頭 Chrome 啟動嘗試 5 次、測試起之 `npm pack` 連 registry 1 次.
+  - 開關開啟(攔截器下)4 檔:各嘗試啟動有頭安裝版 `chrome.exe` 一次而被擋,實體輸入未達.替身桌面:4 檔 12 案+`ckPic` 替身段 3 案全過.
+  - 受管瀏覽器缺失(空夾+本機不通下載主機):`unit-compare` 非離線 `before` 紅,`W_BIN_OFFLINE=1` 時 4 pending 並印原因.
+  - 變異 13 項皆被抓到;`npm pack`(125 檔,`bin/` 只有清單)於乾淨目錄離線安裝,main 與 `src` 入口匯出 12 鍵相同.
 
 - 2026-11-25(tmk632,排程第 632 項,規則 R08;只改測試與文件,`version` 未動):
   - 空瀏覽器夾(`PLAYWRIGHT_BROWSERS_PATH` 指 `./tmp/` 空夾,不動 `%LOCALAPPDATA%\ms-playwright`)跑 `unit-pwWiring`:2 passing,取得 13.2 秒、`[pw-browser]` 行「安裝程序 1 次, 下載動作 3 次」,夾內三項(`chromium_headless_shell-1255`、`ffmpeg-1013`、`winldd-1007`)皆有 `INSTALLATION_COMPLETE`.
@@ -73,7 +92,7 @@
 
 ## 已知缺口與待辦
 
-- `dist/w-mousekey.umd.js`仍是舊建置(內含舊的下載邏輯),發布時自動重新產製;已以相同設定建置到`tmp/`驗證新模組可打包、可載入.
+- `dist/w-mousekey.umd.js`(含`.map`)與`src/`一致:2026-12-04 以`node toolg/gDistRollup.mjs`重建,與現行檔逐位相同,不含舊下載邏輯.
 - `docs/`(JSDoc靜態站)未重新產製,仍是舊內容,屬`npm run deploy`之發布流程.
 - 需可見Chrome與真實滑鼠之測試(`unit-mousekey`,`unit-ckPic`,`unit-runScp`,`unit-waitPics`)已於2026-10-30在真實桌面實跑(全套91 passing);跑時須自開始前200秒起至結束無人操作遠端桌面(Windows前景鎖;見規則帳本).
 - 4個桌面測試檔之`after`以`restoreBin()`還原`process.env.W_BIN_*`並刪`test/_tmp/<tag>`:該hook若逾時(滿載時`browser.close()`過慢),`restoreBin`會在其後遲到執行,把環境變數改回前一檔之舊值,下一檔的`ensureBins`即找不到截圖exe(舊版快照8壓力行程第2次執行實見該錯誤,訊息所指快取路徑為`_tmp/mousekey/`;「遲到之`restoreBin`改回環境變數」為由此推得之機制,未另行重現);新測試以`this.timeout(120000)`緩解,未改`binEnv.mjs`之還原方式.

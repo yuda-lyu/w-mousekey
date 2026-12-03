@@ -2,11 +2,12 @@ import assert from 'assert'
 import path from 'path'
 import fs from 'fs'
 import runScp from '../src/runScp.mjs'
-import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
+import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
 
 //同步原則: 載入後等頁面就緒並以桌面截圖見到目標為條件, 腳本執行後等#result之文字, 不以固定延時作同步手段;
-//runScp自身之步間延時、重複與錯誤處理見unit-runScpTrace.test.mjs(以onTrace事件同步)
+//runScp自身之步間延時、重複與錯誤處理見unit-runScpTrace.test.mjs(以onTrace事件同步, 滑鼠以替身, 不需桌面);
+//本檔以AHK對桌面做實體點擊並操作有頭之安裝版Chrome, 須設WMOUSEKEY_REAL_CHROME=1才跑(規則R09)
 describe('runScp', function () {
     this.timeout(30000)
 
@@ -14,6 +15,7 @@ describe('runScp', function () {
     let restoreBin = null
 
     before(async function () {
+        skipUnlessRealChrome(this)
         restoreBin = setBinEnv('runScp') //執行檔取自repo bin/之本機鏡像, 不連網
         if (!(await checkAhk())) this.skip()
         if (!(await checkScreen())) this.skip()

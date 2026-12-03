@@ -2,11 +2,12 @@ import assert from 'assert'
 import path from 'path'
 import fs from 'fs'
 import mk from '../src/mousekey.mjs'
-import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText, waitTyped, waitSelectAll, focusInputByPhysicalClick } from './tools/helper.mjs'
+import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText, waitTyped, waitSelectAll, focusInputByPhysicalClick } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
 
 //同步原則(規格: 計時器相關之測試以事件同步, 不以延時偵測): 動作後等可觀察之結果(輸入框值、元素文字、事件計數、桌面截圖見到目標), 不以固定延時作同步手段;
-//helper.mjs之WATCHDOG_MS僅為防懸置之上限, 條件成立即返回
+//helper.mjs之WATCHDOG_MS僅為防懸置之上限, 條件成立即返回;
+//本檔以AHK對桌面做實體輸入並操作有頭之安裝版Chrome, 須設WMOUSEKEY_REAL_CHROME=1才跑(規則R09); 各動作之AutoHotkey引數與組合鍵轉換另由api-ensureBins、unit-keySyntax驗(不需桌面)
 describe('mousekey', function () {
     this.timeout(30000)
 
@@ -15,6 +16,7 @@ describe('mousekey', function () {
     let restoreBin = null
 
     before(async function () {
+        skipUnlessRealChrome(this)
         restoreBin = setBinEnv('mousekey') //執行檔取自repo bin/之本機鏡像, 不連網
         if (!(await checkAhk())) this.skip()
         await assertDesktopVisible()

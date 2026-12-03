@@ -2,6 +2,16 @@
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
 
+## 2026-12-04 預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連(mk859,排程第 859 項;規則 R09)
+
+- **盤點結果**:改前預設全套有 5 個測試檔經 `launchBrowser()` 啟動**有頭安裝版 Chrome**(`unit-compare` 無條件);外連只有一處且平日看不出——測試起之 `npm pack` 在 npm 每週更新檢查到期時連 registry(`npm_config_cache` 指空夾即重現),加 `--no-update-notifier` 即消.
+- **先寫攔截器才敢跑修前紅**:`test/tools/launchGuard.mjs`(`child_process` 與 `net`/`dns` 包裝＋headless shell 之本機記錄代理)先以假路徑 `Z:/nope/chrome.exe`、`.invalid` 網域與 TEST-NET 位址做正例,全被擋後才用它包住舊版全套;Playwright 之啟動走 `require('child_process').spawn`,包裝模組物件即攔得到(`syncBuiltinESMExports` 另涵蓋具名匯入).拋錯式攔截使有頭啟動變成 `browser launch failed`,不會開窗.
+- **`unit-compare` 不需有頭**:改 headless shell 後相似度與點擊座標不變(target 1.0000、btn_b 0.8319、btn_c 0.2687、點擊 (80,80)).但它原把截圖、裁切圖寫到版控內之 `test/imgs/`(換渲染即改版控檔),改寫 `test/_tmp/compare/`;舊的三個追蹤中產物檔(`screenshot.png`、`cropped_b.png`、`cropped_c.png`)未刪,待裁示.
+- **mocha**:`before` 內 `this.skip()` 會清掉其後之 before(`runner.js` 之 `hooks = []`),`after` 照跑——略過時 `after` 之清理須先判斷「有沒有做過準備」(`unit-ckPic` 實機段之 `after` 原會 `rm -rf test/_tmp`,即使什麼都沒做).
+- **掃描型鎖定會抓到自己**:`unit-pwInstall` 新案用字面 `launchHeadlessBrowser(` 搜尋時,被 `unit-pwOnly` R07-4 算成呼叫點而紅;改用不含該字面之正則.
+- **替身桌面同時是「啟用路徑」之接線證明**:`fakeDesktop.mjs` 原以 `next({ ...opts, headless: true })` 起**安裝版** Chrome 之無頭(master 守則亦禁),改 `channel: undefined` 走 headless shell 並於替身就位後自設開關;4 檔實機案 12 passing＋替身段 3 passing,啟動 4 次 headless shell.另設開關而不用替身桌面、以攔截器包住跑 `unit-mousekey`,見到 `spawn` 安裝版 `chrome.exe`(無 `--headless`)被擋,即開關確實打開有頭路徑.
+- **變異在鏡像根做**:`tmp/` 下之鏡像(src、test、toolg、package.json…)解析仍用本套件 `node_modules`,13 項變異全程套攔截器,變異出的啟動也不會成真.
+
 ## 2026-11-25 受管瀏覽器改於 before 集中取得、失敗不靜默略過(tmk632,排程第 632 項;規則 R08)
 
 - **舊寫法之真相**:R07-6 之取得在 `it` 內(不是 `before`),受 describe 層與 `npm test` 之 `--timeout 180000` 約束;取得失敗即 `this.skip()`,乾淨環境(離線或下載被擋)之 R07-6 靜默不跑(實測:下載主機不通+空夾,舊版 `1 passing, 1 pending`、離開碼 0).
@@ -76,7 +86,7 @@
 
 ## 2026-10-29 外部執行檔改依制式規格、共用wsemi `fsEnsureBins`(bin-mousekey)
 
-- 規格與範本:`C:\opensrcOper\dspec\外部執行檔之存放下載校驗與離線.md`;範本取自`wsemi-run04-修正報告.md`§8與已完成之w-html2docx(`test/api-ensureBins.test.mjs`).本套件為A類:原有自寫釘選清單與下載,**整套刪除**(`src/binEnsure.mjs`,`src/binManifest.mjs`,`src/getAhk.mjs`,`src/getScreenCapture.mjs`及其測試),不留相容層(原則14).
+- 規格與範本:主控跨套件規格 dspec〈外部執行檔之存放下載校驗與離線〉;範本取自`wsemi-run04-修正報告.md`§8與已完成之w-html2docx(`test/api-ensureBins.test.mjs`).本套件為A類:原有自寫釘選清單與下載,**整套刪除**(`src/binEnsure.mjs`,`src/binManifest.mjs`,`src/getAhk.mjs`,`src/getScreenCapture.mjs`及其測試),不留相容層(原則14).
 - 同一功能需多個檔(exe+腳本)而各檔落在不同內容定址夾(`<快取>/<sha256>/<name>`):AutoHotkey腳本改以**絕對路徑**傳入即可,無`#Include`之相對依賴;快取路徑含中文實測可行.
 - 攔截子行程啟動的方法:wsemi `execProcess`以`cp.execFile(...)`於呼叫時查找(`import cp from 'child_process'`之預設匯出物件),直接替換`cp.execFile`即可;`recScp`與wsemi `fsEnsureBins`以**具名匯入**`spawn`,替換`cp.spawn`後須呼叫`module.syncBuiltinESMExports()`,還原後再呼叫一次.替身讓被啟動者改為`node test/tools/stubExe.mjs`,不動桌面.`recScp`永不結束(`await new Promise(()=>{})`),測試不等待,啟動後須移除它登記之`SIGINT`處理(比對呼叫前後`process.listeners('SIGINT')`).
 - 副本內要唯讀使用git(`git ls-files`,`git cat-file blob <commit>:<path>`):副本根放一個內容為`gitdir: <repo>/.git`之`.git`檔即可(HEAD副本、變異副本皆如此);其中**不得執行寫入類git指令**.

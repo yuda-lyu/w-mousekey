@@ -12,13 +12,14 @@
 | R04 | 各公開入口只經`ensureBins`回傳之路徑啟動執行檔,不直連、不用舊路徑,交換檔不寫執行檔所在夾 | `test/api-ensureBins.test.mjs`(接線) |
 | R05 | 計時器相關之測試以事件同步(`opt.onTrace`+條件式等待+假時鐘),固定延時只作看門狗上限;桌面測試`--lock-exclusive`;規格見dspec | `test/unit-waitPicsTrace.test.mjs`,`test/unit-runScpTrace.test.mjs`,4個桌面測試檔 |
 | R06 | 負載執行器`test/tools/loadTrial.mjs`,`loadPreload.mjs`為wsemi統一版,兩檔同時整份複製自`node_modules/wsemi/test/tools/`、位元組全等、不各自修改;環境變數`WSEMI_LT_*` | `test/unit-loadTrial.test.mjs` |
-| R07 | 測試啟動之 Chromium 系瀏覽器一律經自有套件 `w-playwright`(dev 依賴),不直接依賴或匯入 `playwright`／`playwright-core`(全庫規則 R-PW-ONLY、R-PW-WIRING 之本套件落實);啟動點收斂為 `test/tools/helper.mjs` 之 `launchBrowser()`,5 個測試檔各啟動一次 | `test/unit-pwOnly.test.mjs`,`test/unit-pwWiring.test.mjs` |
+| R07 | 測試啟動之 Chromium 系瀏覽器一律經自有套件 `w-playwright`(dev 依賴),不直接依賴或匯入 `playwright`／`playwright-core`(全庫規則 R-PW-ONLY、R-PW-WIRING 之本套件落實);啟動點收斂為 `test/tools/helper.mjs` 之 `launchBrowser()`(有頭)與 `launchHeadlessBrowser()`(headless shell) | `test/unit-pwOnly.test.mjs`,`test/unit-pwWiring.test.mjs` |
 | R08 | 需 Playwright 受管瀏覽器(headless shell,約 130 MB)之測試,於 `before` 集中取得(`test/tools/pwInstall.mjs`,時限對齊安裝預算 `PW_INSTALL_BUDGET_MS`=900000),不在 `it` 內取得;取得失敗即失敗,只有明確離線(`W_BIN_OFFLINE`)才略過並輸出原因 | `test/unit-pwInstall.test.mjs`,`test/unit-pwWiring.test.mjs`(R07-6) |
+| R09 | 預設 `npm test` 0 次有頭啟動、0 次安裝版瀏覽器啟動、0 次實體滑鼠鍵盤輸入、0 次外連;需有頭真 Chrome 與實體輸入之測試只在 `WMOUSEKEY_REAL_CHROME=1` 時執行 | `test/unit-pwOnly.test.mjs`(R07-3,3b,4),`test/unit-pwWiring.test.mjs`(R07-7~9) |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)
 
-**規格(唯一真理源)**:`C:\opensrcOper\dspec\自有套件之npm發布範圍.md`(原則1~4,原則2〈套件測試之npm包檢查〉①②;2026-11-02使用者裁示A)與`外部執行檔之存放下載校驗與離線.md`(S1).本節只摘要.
+**規格(唯一真理源)**:主控跨套件規格 dspec〈自有套件之npm發布範圍〉(原則1~4,原則2〈套件測試之npm包檢查〉①②;2026-11-02使用者裁示A)與`外部執行檔之存放下載校驗與離線.md`(S1).本節只摘要.
 **規則**:
 1. 「不得入包」只列:外部執行檔與壓縮檔(`.exe`,`.dll`,`.node`,`.msi`,`.zip`,`.7z`,`.gz`,`.tgz`)及其附屬腳本(`.ahk`,`.bat`,`.cmd`,`.chm`),`bin/`除`manifest.json`外之檔(含`bin-cache/`、舊路徑資料夾`_autoHotkey/`,`_screenCapture/`),`CLAUDE*.md`,`tmp/`,`test/_tmp/`,`_tmp/`,`.env`.
 2. `sgud/`,`docs/`(含`docs/dist/`),`test/`(含`test/tools/`),`toolg/`,`pic/`,根目錄`g*.mjs`,`script*.json`,`script.txt`,開發設定檔等git版控內容依原則1**隨包,測試不得斷言其不在**(2026-11-02前之舊規定「開發用檔不入包」已作廢).`dist/`(`main`入口)與`src/`(README以`w-mousekey/src/*.mjs`匯入)須入包;`sgud/`(至少`sgud/state/state.md`)與`test/tools/`須入包(原則4).
@@ -40,7 +41,7 @@ npm pack --dry-run --json --ignore-scripts | node -e "let j=JSON.parse(require('
 
 ## R02 外部執行檔依制式規格取得(2026-10-29,bin-mousekey)
 
-**規格(唯一真理源)**:`C:\opensrcOper\dspec\外部執行檔之存放下載校驗與離線.md`(S存放,M清單,D下載快取,O離線鏡像,E共用實作,T測試);主控帳本G10登記本套件為A類,**釘選模式**.本節只摘要,細節以規格為準.
+**規格(唯一真理源)**:主控跨套件規格 dspec〈外部執行檔之存放下載校驗與離線〉(S存放,M清單,D下載快取,O離線鏡像,E共用實作,T測試);主控帳本G10登記本套件為A類,**釘選模式**.本節只摘要,細節以規格為準.
 **要點**:
 1. 自有檔放自家repo`bin/`(8檔:`AutoHotkey64.exe`,`zclick.ahk`,`zdrag.ahk`,`zrecord.ahk`,`zsend.ahk`,`zsendcombo.ahk`,`zwheel.ahk`,`screenCapture_1.3.2.exe`),納入git,不入npm包(R01);清單`bin/manifest.json`(`mode:'pinned'`,`commit`=含`bin/`實檔之提交)隨包發布.
 2. 套件端只做三件事:提供清單;呼叫`fsEnsureBins`取得路徑後啟動;匯出`ensureBins()`.**不得自寫下載,快取,鏡像,校驗**.入口`src/ensureBins.mjs`轉呼叫wsemi(>=1.9.27)`fsEnsureBins`,`pkgRoot`以本檔位置推得(不依賴cwd;rollup UMD後`dist/`與`src/`同為套件根下一層),**不轉傳`floatingManifestUrl`**.主檔`WMousekey`為物件,以屬性`WMousekey.ensureBins`匯出.
@@ -64,7 +65,7 @@ npm pack --dry-run --json --ignore-scripts | node -e "let j=JSON.parse(require('
 
 ## R05 計時器相關之測試以事件同步,不以延時偵測(2026-10-29,tm-mousekey)
 
-**規格(唯一真理源)**:`C:\opensrcOper\dspec\計時器相關函數之觀察回調與測試.md`(P1~P7);全域技能 role-coder-for-test §8 及 `references/timer-tests.md`.本節只摘要,細節以規格為準.
+**規格(唯一真理源)**:主控跨套件規格 dspec〈計時器相關函數之觀察回調與測試〉(P1~P7);全域技能 role-coder-for-test §8 及 `references/timer-tests.md`.本節只摘要,細節以規格為準.
 **規則**:
 1. 計時器相關函數(輪詢、重試、步間/重複延時)提供選用之 `opt.onTrace`(經 wsemi `getTrace`,不自寫等價實作):`src/waitPics.mjs`(事件 `round/check/wait/found/giveUp/error`)、`src/runScp.mjs`(`empty/start/step/stepWait/repeatWait/repeat/error/finish`),事件列舉寫於 JSDoc 與 README〈觀察回調〉.未傳回調時行為與時序不變(`if (trace)` 才組事件物件).`ckPics` 之固定 1500ms 為每圖辨識後之停頓、非輪詢/重試,無測試等它,不加(日後有測試再加).`ckPic`、`mousekey`、`screen`、`compare` 無計時器.
 2. 需真實桌面之測試(OS 層 AutoHotkey 輸入送達瀏覽器 DOM 後才斷言)**等可觀察之結果,固定延時只可作看門狗上限**:`test/tools/helper.mjs` 之 `waitPageReady`(已載入、可見、圖片已解碼、兩個畫面框)、`waitTargetOnScreen`(桌面截圖須辨識到目標圖才進行)、`waitTyped`(輸入框值)、`waitSelectAll`(ctrl+a 之選取)、`waitText`(元素文字)、`waitEvents/countEvents`(頁面內 `window.__mkEv` 事件紀錄器,`launchBrowser` 以 `addInitScript` 注入,每次載入新文件重置)、`focusInputByPhysicalClick`(實體點擊已送達、頁面取得焦點、輸入框為作用元素).`WATCHDOG_MS`(15s)只防懸置,條件成立即返回;`POLL_MS`/`SHOT_POLL_MS` 為取樣週期,不是等待時間.
@@ -100,20 +101,20 @@ Grep pattern="waitForTimeout|setTimeout\(resolve|sleep\(|delay\(" path=test glob
 **規則**:
 1. `package.json` 不得宣告 `playwright`／`playwright-core`;`w-playwright` 為 `devDependencies`(`^1.0.1`;`src/` 不啟動瀏覽器,故不入 `dependencies`,`toolg/gDistRollup.mjs` 之 external／globals 不必加).
 2. 全部 `.mjs`／`.js`(`src`,`test`,`toolg`,根目錄 `g*.mjs`;含動態 import、require)不得直接匯入 `playwright`／`playwright-core`.
-3. 啟動點只有 `test/tools/helper.mjs` 之 `launchBrowser()`(`wpw.launchChromium({ headless: false, channel: 'chrome' })`,有頭真 Chrome:AHK 之 OS 層輸入與桌面截圖須見得到視窗);`unit-compare`,`unit-mousekey`,`unit-runScp`,`unit-ckPic`,`unit-waitPics` 5 檔各於 `before` 呼叫一次、`after` 關閉(同檔共用,設計 §5.2).新增會啟動瀏覽器之測試須走 `launchBrowser()` 並更新 `unit-pwOnly` 之全集.
-4. 替身桌面 `fakeDesktop.mjs` 以 `wpw.setBrowserTypeForTest` 之替身(`launch(opts, next)` → `next({ ...opts, headless: true })`)強制無頭,與 `helper.mjs` 取同一個 `w-playwright` 模組.
+3. 啟動點只有 `test/tools/helper.mjs` 之兩個入口(R09):①`launchBrowser()`(`wpw.launchChromium({ headless: false, channel: 'chrome' })`,有頭安裝版 Chrome:AHK 之 OS 層輸入與桌面截圖須見得到視窗;未啟用實機開關即拋錯、不啟動),`unit-mousekey`,`unit-runScp`,`unit-ckPic`(實機段),`unit-waitPics` 4 檔各於 `before` 呼叫一次;②`launchHeadlessBrowser()`(`wpw.launchChromium({ headless: true })`,受管 headless shell),`unit-compare` 於 `before` 呼叫一次.皆於 `after` 關閉(同檔共用,設計 §5.2).新增會啟動瀏覽器之測試:只驗頁面、影像、參數者走②;非實體輸入或真網站不可者才走①(並以 `skipUnlessRealChrome(this)` 為其 `before` 第一行),兩者皆須更新 `unit-pwOnly` 之全集.
+4. 替身桌面 `fakeDesktop.mjs` 以 `wpw.setBrowserTypeForTest` 之替身(`launch(opts, next)` → `next({ ...opts, headless: true, channel: undefined })`)改走受管 headless shell(不啟動安裝版 Chrome),與 `helper.mjs` 取同一個 `w-playwright` 模組;替身就位後才設 `WMOUSEKEY_REAL_CHROME=1`.
 5. 環境:不得移除或覆寫 `W_PLAYWRIGHT_LOGON_GUARD`(派工所設之執行期登入守門);跑會啟動真 Chrome/Edge/完整 Chromium 之測試前後以主控之 `badpw` 讀錯誤密碼次數,增加即停;`PWDEBUG`、`SELENIUM_REMOTE_URL` 不得設(`w-playwright` 拒絕,`E_ENV`).
 **盤點指令**(可重跑,命中須為 0;防空集合以 `w-playwright/src/_pw.mjs` 為必命中之正例):
 
 ```bash
 rg -n --glob '*.{mjs,js}' --glob '!**/node_modules/**' --glob '!**/dist/**' "(from\s+|import\(\s*|require\(\s*)['\"\`]playwright(-core)?['\"\`/]" .
 rg -n --glob '**/package.json' --glob '!**/node_modules/**' "\"playwright(-core)?\"\s*:" .
-rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只應命中 test/tools/helper.mjs:launchBrowser 一處
+rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只應命中 test/tools/helper.mjs 兩處(launchBrowser、launchHeadlessBrowser)
 ```
 
-**站點全集與判準**(2026-11-13):`test/tools/helper.mjs:launchBrowser`=已套(唯一啟動點);`test/unit-compare.test.mjs`=已套(原直接 `chromium.launch`,改經 `launchBrowser`);`unit-mousekey`,`unit-runScp`,`unit-ckPic`,`unit-waitPics`=已套(原即經 `launchBrowser`);`test/tools/fakeDesktop.mjs`=已套(原動態 import `playwright` 並改寫 `chromium.launch`,改 `setBrowserTypeForTest`).`src`,`toolg`=無啟動點(刻意不套).
-**測試**:`unit-pwOnly`(R07-1 全庫無直接匯入與其防空集合 R07-1b;R07-2 `package.json`;R07-3 啟動點全集;R07-4 呼叫 `launchBrowser` 之測試檔全集=5 且各 ≤1 次;皆只掃檔案文字,不啟動瀏覽器);`unit-pwWiring`(R07-5 以 `setBrowserTypeForTest` 替身斷言 `launchBrowser` 送出 `headless:false`、`channel:'chrome'`、`args` 最後一個元素為恰一串 `--disable-features` 且含守門與 Playwright 全部預設、`ignoreDefaultArgs` 去掉預設串、替身確被呼叫、頁面選項不變;R07-6 以 `next({ ...o, headless: true, channel: undefined })` 走 `w-playwright` 完整流程後真啟動 **headless shell**〔不啟動真 Chrome〕,需受管瀏覽器:取得方式與略過語意見 R08,R07-6 自 2026-11-25 起置於子 `describe` 之 `before` 取得之後).
-**不用 `setBrowserTypeForTest` 替身之真路徑**:5 個桌面測試檔本身(真 Chrome,經 `w-playwright` 完整流程).
+**站點全集與判準**(2026-11-13;2026-12-04 起兩個入口與 `unit-compare` 改走 headless shell 見 R09):`test/tools/helper.mjs:launchBrowser`=已套(唯一啟動點);`test/unit-compare.test.mjs`=已套(原直接 `chromium.launch`,改經 `launchBrowser`);`unit-mousekey`,`unit-runScp`,`unit-ckPic`,`unit-waitPics`=已套(原即經 `launchBrowser`);`test/tools/fakeDesktop.mjs`=已套(原動態 import `playwright` 並改寫 `chromium.launch`,改 `setBrowserTypeForTest`).`src`,`toolg`=無啟動點(刻意不套).
+**測試**:`unit-pwOnly`(R07-1 全庫無直接匯入與其防空集合 R07-1b;R07-2 `package.json`;R07-3 啟動點全集〔兩個入口之整行〕;R07-3b 有頭／安裝版之啟動選項全集;R07-4 呼叫兩入口之測試檔全集與閘門位置;皆只掃檔案文字,不啟動瀏覽器);`unit-pwWiring`(R07-7~9 見 R09;R07-5 以 `setBrowserTypeForTest` 替身斷言啟用時之 `launchBrowser` 送出 `headless:false`、`channel:'chrome'`、`args` 最後一個元素為恰一串 `--disable-features` 且含守門與 Playwright 全部預設、`ignoreDefaultArgs` 去掉預設串、替身確被呼叫、頁面選項不變;R07-6 以 `next({ ...o, headless: true, channel: undefined })` 走 `w-playwright` 完整流程後真啟動 **headless shell**〔不啟動真 Chrome〕,需受管瀏覽器:取得方式與略過語意見 R08,R07-6 自 2026-11-25 起置於子 `describe` 之 `before` 取得之後).
+**不用 `setBrowserTypeForTest` 替身之真路徑**:`unit-compare`(headless shell,預設即跑)與實機開關開啟時之 4 個實機測試檔(真 Chrome),皆經 `w-playwright` 完整流程.
 
 ## R08 需受管瀏覽器之測試:集中取得、時限對齊安裝預算、失敗不靜默略過(2026-11-25,排程第 632 項)
 
@@ -124,12 +125,41 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 2. 預算常數 `PW_INSTALL_BUDGET_MS = 900000`(15 分鐘),定義於 `test/tools/pwInstall.mjs`(共用工具,唯一定義處).依據:headless shell 壓縮檔 129.8 MB＋ffmpeg 1.7 MB＋winldd 0.13 MB ≈ 131 MB,900 秒可容忍持續頻寬 ≥ 約 0.146 MB/s(1.2 Mbit/s);w-playwright 尚未匯出建議預算,匯出後改引用(回饋).
 3. `test/` 下唯一直接呼叫 `wpw.ensureChromium(`(程式碼中出現 `ensureChromium` 識別字)者為 `test/tools/pwInstall.mjs`(`src/`、`toolg/` 無瀏覽器取得);同行程只取得一次,成功與失敗皆記憶(失敗後同行程之後續呼叫立即得同一錯誤,不各再等滿預算);失敗訊息附原錯誤與安裝輸出末段(2000 字元、去色碼、遮罩網址整串〔含帳密與內網鏡像位址;診斷輸出與遮罩規格 D3〕),帶 `cause` 與 `code`;成功時輸出一行 `[pw-browser] …安裝程序N次, 下載動作M次(依Playwright輸出計), 用時Tms`(`npm_config_loglevel` 為 silent/error/warn 時 Playwright 不印 `Downloading`,下載次數恆 0,以瀏覽器目錄內之 `INSTALLATION_COMPLETE` 或鏡像請求紀錄為準).
 4. **取得失敗即 `before` 紅,不略過**;**只有明確離線才略過**:環境變數 `W_BIN_OFFLINE` 為 `1`/`true`(不分大小寫;與 R02 之外部執行檔共用同一旗標),**於 `pwInstall.mjs` 載入時讀取**(`OFFLINE_AT_LOAD`)——`setBinEnv` 於測試內設 `W_BIN_OFFLINE=1`,若於呼叫時才讀,同行程之取得失敗會被它靜默略過;略過時輸出 `[pw-browser] 略過…` 與原因,並 `this.skip()`.已備妥者離線亦不略過(`ensureChromium` 不連網即成功).
-5. 全庫無 `autoInstall: true`(w-playwright 預設 false;缺檔立即 `E_BROWSER_MISSING`,不於案內靜默安裝而回到受案時限約束之舊問題);新增啟動受管瀏覽器(headless shell,無 `channel`)之測試檔,須於其第一個 `before` 以 `ensurePwBrowserOrSkip()` 取得(`this.timeout(PW_INSTALL_BUDGET_MS + 60000)` 在 `await` 之前),並比照 PI-7 為該檔補接線檢查;PI-7b 已鎖全庫不得有 `autoInstall`.本庫其餘啟動點(5 個桌面測試檔,真 Chrome `channel: 'chrome'`)不使用受管瀏覽器,無須取得.
+5. 全庫無 `autoInstall: true`(w-playwright 預設 false;缺檔立即 `E_BROWSER_MISSING`,不於案內靜默安裝而回到受案時限約束之舊問題);新增啟動受管瀏覽器(headless shell,無 `channel`)之測試檔,須於其第一個 `before` 以 `ensurePwBrowserOrSkip()` 取得(`this.timeout(PW_INSTALL_BUDGET_MS + 60000)` 在 `await` 之前),並比照 PI-7 為該檔補接線檢查;PI-7b 已鎖全庫不得有 `autoInstall`.現使用受管瀏覽器者:`unit-compare`(第一個 `before` 取得,接線檢查 PI-7c)與 R07-6;4 個實機測試檔用安裝版 Chrome(`channel: 'chrome'`),不使用受管瀏覽器,無須取得.
 6. 驗收:模擬未安裝一律以環境變數 `PLAYWRIGHT_BROWSERS_PATH` 指向本庫 `./tmp/` 下之空夾(**不得動全機共用之 `%LOCALAPPDATA%\ms-playwright`**);模擬取得失敗以 `PLAYWRIGHT_DOWNLOAD_HOST` 與 `PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST`(兩者皆設,後者優先)指向本機未監聽之埠(如 `http://127.0.0.1:1`,不連外網);慢網路以限速鏡像(只限頻寬、不吃 CPU)重現修前紅:修前 R07-6 於 500 KB/s 下 `Timeout of 180000ms exceeded`(180 秒時 zip 僅下載 80.7 MB)且 mocha 不退出(須加 `--exit`).
 7. 沙箱(`sbx-run`)未掛載 `%LOCALAPPDATA%\ms-playwright`,每次沙箱全套皆於 R07-6 之 `before` 真下載一次(實測見 `sgud/state/state.md`〈驗證紀錄〉);沙箱須有對外網路,否則 `before` 紅(不略過);確無網路之環境須明設 `W_BIN_OFFLINE=1` 才略過.
 **盤點指令**(可重跑):`git grep -n --untracked "ensureChromium" -- test ":!test/unit-pwInstall.test.mjs"`(只應命中 `test/tools/pwInstall.mjs` 兩行:一行註解、一行 `wpw.ensureChromium(o)` 之呼叫);`git grep -n --untracked "autoInstall" -- test ":!test/unit-pwInstall.test.mjs"`(輸出應為空);`git grep -c --untracked "this.skip()" -- test/unit-pwWiring.test.mjs`(應為 1).
 **測試**:`test/unit-pwInstall.test.mjs`(不需桌面,`--lock`,約 10 秒,13 案)PI-1 預算 900000 與 `ensure` 之引數(恰 `kind`、`timeout`=預算、`onTrace`、`funLog` 四鍵);PI-1b 預設接線(未注入 `ensure`)以 `wpw.ensureChromium` 之替身驗引數原樣轉交;PI-2 同行程只取一次(循序與並行);PI-3 失敗即拋錯並附輸出末段、去色碼(色碼置於末段內)、遮罩網址(含帳密)、有上限、帶 `cause`/`code`,失敗亦記憶;PI-3b `install-error` 之內容亦附於訊息;PI-4 離線政策(離線才略過並輸出原因;非離線拋錯;離線而成功不略過);PI-5 旗標判定與「以載入時為準」;PI-6 成功紀錄行(安裝程序計 `install-start`、下載次數);PI-7 `unit-pwWiring` 之接線(去註解之原始碼:R07-5 在子 `describe` 外、唯一 `before` 在子 `describe` 內且先於 R07-6 之 `it`、`this.timeout(PW_INSTALL_BUDGET_MS + 60000)` 在 `await` 之前、`let reason = await …` 不得接 `.catch`、全檔無 `catch`、`it` 內無取得、略過僅一處且以 `reason` 為條件、無 `describe/it.skip|only`;`test/` 下程式碼〔去註解〕出現 `ensureChromium` 識別字者僅 `tools/pwInstall.mjs`,含別名與方括號取用);PI-7b `test/` 下程式碼不得出現 `autoInstall`(含防空集合);PI-8、PI-8b、PI-9 **不用替身之真路徑**(子行程 `test/tools/pwInstallChild.mjs`,真 w-playwright、空瀏覽器夾、不通之下載主機,不連外網、不繼承代理):非離線⇒拋錯、訊息附真實之安裝輸出(`ECONNREFUSED`)與預算、無完成之安裝產物;`W_BIN_OFFLINE` 為 `0`/`false` 仍拋錯;`1` 離線⇒回略過原因並輸出.
 **已知限制**:①每個 mocha 行程必 spawn 一次 `playwright install`(已備妥時約 0.3 秒,暫放 `__dirlock`),唯讀之瀏覽器夾或他行程持鎖時之行為未實測;②`Downloading` 計數依 Playwright 輸出(chunk 邊界理論上可能漏計一行,實跑未見);③`--parallel` 下各 worker 各取得一次(`npm test` 為 `--no-parallel`);④`unit-binManifest`、`unit-npmPack` 讀 `.gitignore`／用 git,於 `npm pack` 發布包解開之目錄(無 `.gitignore`、無 `.git`)必敗,發布包配置之驗證排除此二檔(兩檔於一般配置全套驗).
+
+## R09 預設全套不跳出有頭瀏覽器、不啟動安裝版瀏覽器、不做實體輸入、不外連(2026-12-04,排程第 859 項)
+
+**why**:全庫連動之跟跑與發布流程直接跑 `npm test`,而本機有人在使用:有頭瀏覽器會跳出視窗、AHK 實體輸入會搶走滑鼠鍵盤;安裝版 Chrome 每起一個根行程即以錯誤密碼替目前使用者呼叫一次 `LogonUser`(R07).需有頭真 Chrome 者為本質需求(實體輸入送達 DOM),不刪除,改為明示開啟.
+**規則**:
+1. 需有頭之安裝版 Chrome 或實體滑鼠鍵盤輸入(AutoHotkey 作用於桌面)之測試,只在環境變數 `WMOUSEKEY_REAL_CHROME` **恰為 `1`** 時執行;未開啟時其 `before` 第一行 `skipUnlessRealChrome(this)` 印 `[real-chrome] 略過 <套件名>: <原因與開啟方式>` 並 `this.skip()`(其後之 `setBinEnv`、桌面截圖、AHK、啟動一概不執行);含清理之 `after` 於未做任何準備時直接返回.
+2. 唯一有頭入口 `launchBrowser()` 自身亦檢查開關,未啟用即拋錯、不呼叫 BrowserType(某測試漏了 skip 也開不出視窗).`env` 參數只供接線測試注入.
+3. 只驗頁面、影像比對、參數或檔案處理者**不得**用有頭或安裝版:用 `launchHeadlessBrowser()`(受管 headless shell,取得依 R08)或替身(`sc.screenSave`、`mk.mouseClick` 屬性替換並於 `after` 還原),使其照常在預設全套中跑.
+4. 全庫 `.mjs`/`.js` 之 `headless: false`、字串之 `channel:` 只出現在 `launchBrowser` 之啟動行,無 `executablePath:`.
+5. 測試起 `npm` 一律帶 `--no-update-notifier`(npm 之每週更新檢查到期時會自行連 registry);執行期外部執行檔經本機鏡像(`setBinEnv`)或本機伺服器取得;受管瀏覽器之首次下載(R08)是唯一允許之外連,且只在尚未安裝時發生.
+6. 執行時產物(截圖、裁切圖)寫 `test/_tmp/`,不寫版控內之 `test/imgs/`.
+**盤點指令**(可重跑):①`git grep -n --untracked -E "headless: *false|channel: *['\"]" -- test src toolg ":!test/unit-pwOnly.test.mjs"`(只應命中 `test/tools/helper.mjs` 之 `launchBrowser` 啟動行);②`git grep -n --untracked -E "launch(Headless)?Browser\(" -- test`(啟動入口之呼叫站點);③`git grep -n --untracked "npm pack" -- "test/*.test.mjs"`(各列之 spawn 指令須含 `--no-update-notifier`).
+**執行期驗證**(手動,改動啟動點、桌面輸入或測試取得方式時):`test/tools/launchGuard.mjs` 以 `NODE_OPTIONS=--import=<本檔 file:// 網址>`、`MK_LAUNCH_GUARD_LOG=<紀錄檔>` 包住全套;紀錄須只有 `load` 與 `browser`(headless shell)列,`block-*` 與 `browser-net` 皆為 0.驗外連時另以 `npm_config_cache` 指向空夾使 npm 之更新檢查到期(外層 `npm test` 本身之更新檢查不屬測試,故直接起 mocha).攔截器之限制:只涵蓋載入它的 node 行程(`unit-loadTrial` 之子 mocha 自行移除 `NODE_OPTIONS`,其夾具不啟動瀏覽器、不連網)與其啟動之 headless shell.
+**站點全集與判準**(2026-12-04):
+
+| 站點 | 啟動路徑 | 有頭 | 外連 | 處置 |
+| --- | --- | --- | --- | --- |
+| `unit-mousekey`(8 案) | `launchBrowser`+AHK 實體輸入 | 是(安裝版 Chrome) | 否 | 已套:開關(R09-1) |
+| `unit-runScp`(1 案) | 同上 | 是 | 否 | 已套:開關 |
+| `unit-waitPics`(1 案) | 同上 | 是 | 否 | 已套:開關;輪詢與點擊邏輯另由 `unit-waitPicsTrace`(替身)預設跑 |
+| `unit-ckPic` 實機段(2 案) | 同上 | 是 | 否 | 已套:開關;辨識/點擊/門檻邏輯另由同檔替身段(3 案)預設跑 |
+| `unit-compare`(4 案) | 改 `launchHeadlessBrowser` | 否 | 否 | 已套:headless shell,預設跑 |
+| `unit-pwWiring` R07-5/7/8 | 替身(不啟動) | — | 否 | 刻意:啟用路徑之接線證明 |
+| `unit-pwWiring` R07-6 | 受管 headless shell(替身改寫) | 否 | 僅首次下載 | 刻意(R08) |
+| `test/tools/fakeDesktop.mjs`(手動) | 改受管 headless shell | 否 | 否 | 已套 |
+| `unit-npmPack`(2 處)、`unit-binManifest`(1 處)之 `npm pack` | node 子行程 | — | 更新檢查會連 registry | 已套:`--no-update-notifier` |
+| `api-ensureBins`、`unit-pwInstall` PI-8/8b/9 | 本機伺服器、本機鏡像、本機未監聽埠 | — | 否 | 刻意不套(本即本機) |
+
+**變異證明**(2026-12-04,13 項皆被抓到):略過閘不略過、`launchBrowser` 無閘、任何非空值即啟用、headless 入口帶 channel／改有頭、兩處實機檔漏閘、閘不在第一行、取得吞錯、`ckPic` 之中心/`withClick`/區域偏移/門檻四項.
 
 ## 改動範圍 → 測試檔對照(規範:依輪次只跑受影響者)
 
@@ -137,10 +167,11 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | --- | --- |
 | `src/ensureBins.mjs`,`bin/manifest.json`,`bin/*`,`toolg/genBinManifest.mjs` | `api-ensureBins`,`unit-binManifest`,`unit-npmPack` |
 | `.npmignore`,`.gitignore`,`.gitattributes`,`package.json`,新增/搬移套件根檔案 | `unit-binManifest`,`unit-npmPack` |
-| `src/mousekey.mjs`,`src/screen.mjs`,`src/recScp.mjs`,`src/WMousekey.mjs` | 上列 + `unit-screen`(截圖,無視窗)+ `unit-keySyntax`;`unit-mousekey`,`unit-runScp`,`unit-ckPic`,`unit-waitPics`需可見Chrome與真實滑鼠,依守則17於本機有人使用時不跑;跑時須工作階段未鎖定、未中斷且使用者未在操作該畫面,視窗縮小可(須使用者端已設登錄),且測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)(見〈需真實桌面之測試之前置〉),一律`--lock-exclusive` |
-| `src/waitPics.mjs`,`src/runScp.mjs`,`src/ckPic.mjs` | `unit-waitPicsTrace`,`unit-runScpTrace`(不需桌面,`--lock`) + 4個桌面測試檔(`--lock-exclusive`) |
-| `test/tools/helper.mjs`,`test/tools/traceRecorder.mjs` | 4個桌面測試檔 + `unit-waitPicsTrace`,`unit-runScpTrace` + `unit-compare`(經 `launchBrowser`)+ `unit-pwOnly`,`unit-pwWiring` |
-| `test/tools/fakeDesktop.mjs`,`package.json` 之 `w-playwright`,`w-playwright` 升版 | `unit-pwOnly`,`unit-pwWiring`(不需桌面,`--lock`);另以替身桌面實跑 4 個桌面測試檔(`NODE_OPTIONS=--import=<fakeDesktop.mjs網址>`,啟動無頭真 Chrome,前後讀 `badpw`);有真實桌面時 5 個真 Chrome 測試檔經沙箱(`sbx-run`) |
+| `src/mousekey.mjs`,`src/screen.mjs`,`src/recScp.mjs`,`src/WMousekey.mjs` | 上列 + `unit-screen`(截圖,無視窗)+ `unit-keySyntax`;`unit-mousekey`,`unit-runScp`,`unit-ckPic`(實機段),`unit-waitPics`需可見Chrome與真實滑鼠,預設略過(R09),只在 `WMOUSEKEY_REAL_CHROME=1` 時跑,本機有人使用時不開;跑時須工作階段未鎖定、未中斷且使用者未在操作該畫面,視窗縮小可(須使用者端已設登錄),且測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)(見〈需真實桌面之測試之前置〉),一律`--lock-exclusive` |
+| `src/waitPics.mjs`,`src/runScp.mjs`,`src/ckPic.mjs` | `unit-waitPicsTrace`,`unit-runScpTrace`,`unit-ckPic`(替身段)(不需桌面,`--lock`) + 4個桌面測試檔之實機案(`WMOUSEKEY_REAL_CHROME=1`,`--lock-exclusive`) |
+| `test/tools/helper.mjs`,`test/tools/traceRecorder.mjs` | 4個桌面測試檔 + `unit-waitPicsTrace`,`unit-runScpTrace` + `unit-compare`(經 `launchHeadlessBrowser`)+ `unit-pwOnly`,`unit-pwWiring`,`unit-pwInstall` |
+| `test/tools/fakeDesktop.mjs`,`package.json` 之 `w-playwright`,`w-playwright` 升版 | `unit-pwOnly`,`unit-pwWiring`,`unit-compare`(不需桌面,`--lock`);另以替身桌面實跑 4 個桌面測試檔(`NODE_OPTIONS=--import=<fakeDesktop.mjs網址>`,啟動受管 headless shell);有真實桌面時 4 個實機測試檔經沙箱(`sbx-run`,指令前加 `set WMOUSEKEY_REAL_CHROME=1&&`) |
+| 測試之啟動點、桌面輸入、測試取得外部資源之方式,`test/tools/launchGuard.mjs` | `unit-pwOnly`,`unit-pwWiring`,`unit-pwInstall`,`unit-compare`,`unit-ckPic`;另依 R09〈執行期驗證〉以 `launchGuard` 包住全套 |
 | `test/tools/loadTrial.mjs`,`test/tools/loadPreload.mjs`,wsemi升版 | `unit-loadTrial`(不需桌面,`--lock`);另以`loadTrial`實跑不需桌面之子集一次 |
 | `toolg/gDistRollup.mjs` | 以`tmp/`重建UMD載入驗證(`ensureBins`之套件根,external/globals含`url`,`crypto`,`stream`,`stream/promises`,`os`) |
 
@@ -150,6 +181,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 
 ## 需真實桌面之測試之前置(2026-10-29;同日主控實測後改為新條件;2026-10-30 再補前景鎖條件)
 
+- 先決(R09):4 個實機測試檔之實機案只在 `WMOUSEKEY_REAL_CHROME=1` 時執行,否則略過;開啟即會跳出可見之安裝版 Chrome 視窗並做實體輸入,本機有人使用時不開.
 - `unit-mousekey`、`unit-runScp`、`unit-ckPic`、`unit-waitPics` 之 `before` 呼叫 `test/tools/helper.mjs` 之 `assertDesktopVisible()`:桌面截圖 RGB 全為 0 即以明確訊息失敗(不略過).
 - 理由(實驗):遠端桌面工作階段不繪製(鎖定、中斷連線,或視窗縮小而使用者端未設下述登錄)時,桌面截圖全黑,AutoHotkey 送出之滑鼠鍵盤送不到視窗;程式皆能啟動、不報錯,只有斷言得空字串.10-26、10-27 兩次全套之 9 failing 與 10-29 縮小視窗之實驗完全相同 9 案;桌面繪製時全綠.
 - **現行條件(2026-10-29 主控實測)**:使用者端已設登錄 `RemoteDesktop_SuppressWhenMinimized=2`,**遠端桌面視窗縮小時桌面仍會繪製,GUI 自動化可正常運作**(縮小狀態下 4 檔實測 12 passing).執行這 4 檔時須:**工作階段未鎖定、未中斷連線,且使用者未在操作該畫面**(執行期間勿於遠端畫面內操作滑鼠鍵盤);**視窗縮小可**,不需在最上層、不需焦點、部分顯示亦可(10-29 使用者實測:雙螢幕只部分顯示、焦點在本機另一瀏覽器時全綠);此處「視窗」指本機上之遠端桌面連線視窗,遠端桌面**內**之視窗另見下條.

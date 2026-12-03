@@ -4,12 +4,15 @@ import fs from 'fs'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import cp from '../src/compare.mjs'
-import { launchBrowser } from './tools/helper.mjs'
+import { testDir, launchHeadlessBrowser } from './tools/helper.mjs'
+import { PW_INSTALL_BUDGET_MS, ensurePwBrowserOrSkip } from './tools/pwInstall.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const imgsDir = path.join(__dirname, 'imgs')
 const targetPath = path.join(imgsDir, 'target.png')
-const screenshotPath = path.join(imgsDir, 'screenshot.png')
+//截圖與裁切等執行產物放測試暫存(不寫版控內之imgs/; 瀏覽器版本或渲染不同時內容即不同)
+const outDir = path.join(testDir, '_tmp', 'compare')
+const screenshotPath = path.join(outDir, 'screenshot.png')
 
 
 // ========== 圖片生成 ==========
@@ -75,19 +78,30 @@ async function generateImages() {
 
 // ========== 測試 ==========
 
+//本檔只驗頁面截圖之影像比對與Playwright點擊, 不需有頭視窗或安裝版Chrome: 以受管之headless shell跑, 故於預設全套中跑(規則R09)
 describe('compare - 圖片辨識與點擊', function () {
     this.timeout(60000)
 
     let browser, page
     let htmlUrl = 'file:///' + path.join(__dirname, 'htmls', 'test_compare.html').replace(/\\/g, '/')
 
+    //受管瀏覽器(headless shell)之取得集中於此before(時限對齊安裝預算; 取得失敗即失敗, 僅明確離線W_BIN_OFFLINE才略過並輸出原因; 規則R08)
+    before(async function () {
+        this.timeout(PW_INSTALL_BUDGET_MS + 60000)
+        let reason = await ensurePwBrowserOrSkip()
+        if (reason) {
+            this.skip()
+        }
+    })
+
     before(async function () {
 
         //generateImages
         await generateImages()
+        fs.mkdirSync(outDir, { recursive: true })
 
-        //browser, 使用本機Chrome直接開啟本機html(經helper之launchBrowser, 即w-playwright, 本檔只啟動一次)
-        ;({ browser, page } = await launchBrowser())
+        //browser, headless shell開啟本機html(經helper之launchHeadlessBrowser, 即w-playwright, 本檔只啟動一次)
+        ;({ browser, page } = await launchHeadlessBrowser())
 
         //navigate & screenshot
         await page.goto(htmlUrl)
@@ -97,6 +111,11 @@ describe('compare - 圖片辨識與點擊', function () {
 
     after(async function () {
         if (browser) await browser.close()
+        fs.rmSync(outDir, { recursive: true, force: true })
+        try {
+            fs.rmdirSync(path.join(testDir, '_tmp'))
+        }
+        catch { /* 尚有其他測試之暫存時非空, 略過 */ }
     })
 
     it('辨識: 找到目標圖(btn_a)且相似度 > 0.9', async function () {
@@ -125,7 +144,7 @@ describe('compare - 圖片辨識與點擊', function () {
 
     it('鑑別: 混淆圖(btn_b)相似度在0.8~0.85之間', async function () {
         let box = await page.locator('.buttons img:nth-child(2)').boundingBox()
-        let croppedPath = path.join(imgsDir, 'cropped_b.png')
+        let croppedPath = path.join(outDir, 'cropped_b.png')
         await sharp(screenshotPath)
             .extract({ left: Math.round(box.x), top: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) })
             .toFile(croppedPath)
@@ -138,7 +157,7 @@ describe('compare - 圖片辨識與點擊', function () {
 
     it('鑑別: 不同圖(btn_c)相似度 < 0.5', async function () {
         let box = await page.locator('.buttons img:nth-child(3)').boundingBox()
-        let croppedPath = path.join(imgsDir, 'cropped_c.png')
+        let croppedPath = path.join(outDir, 'cropped_c.png')
         await sharp(screenshotPath)
             .extract({ left: Math.round(box.x), top: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) })
             .toFile(croppedPath)

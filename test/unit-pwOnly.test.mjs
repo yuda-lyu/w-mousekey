@@ -89,28 +89,61 @@ describe('R07: 瀏覽器一律經w-playwright', function () {
         assert(!(pkg.dependencies && 'w-playwright' in pkg.dependencies), 'w-playwright僅為dev(src不啟動瀏覽器)')
     })
 
-    it('R07-3 啟動點全集: wpw.launchChromium/launchChromiumPersistent只出現在test/tools/helper.mjs一處, src與toolg無', function () {
-        //spec: R-PW-WIRING之啟動點全集(rg "wpw\.(launchChromium|launchChromiumPersistent)\(" )與接線測試逐點對照; 本套件之啟動點收斂為helper之launchBrowser
+    it('R07-3 啟動點全集: wpw.launchChromium/launchChromiumPersistent只在test/tools/helper.mjs之兩個入口(launchBrowser=有頭之安裝版Chrome, launchHeadlessBrowser=受管headless shell), src與toolg無', function () {
+        //spec: R-PW-WIRING之啟動點全集(rg "wpw\.(launchChromium|launchChromiumPersistent)\(" )與接線測試逐點對照; 本套件之啟動點收斂為helper之兩個入口(規則R07、R09)
         let re = /\bwpw\s*\.\s*(launchChromium|launchChromiumPersistent)\s*\(/
         let hits = []
         for (let f of allScripts()) {
             let lines = fs.readFileSync(f, 'utf8').split(/\r?\n/)
-            lines.forEach((ln, i) => {
+            lines.forEach((ln) => {
                 if (re.test(ln)) {
-                    hits.push(`${rel(f)}:${i + 1}`)
+                    hits.push(`${rel(f)}: ${ln.trim()}`)
                 }
             })
         }
-        assert.strictEqual(hits.length, 1, hits.join(', '))
-        assert(hits[0].startsWith('test/tools/helper.mjs:'), hits[0])
+        assert.deepStrictEqual(hits, [
+            'test/tools/helper.mjs: let browser = await wpw.launchChromium({ headless: false, channel: \'chrome\' })',
+            'test/tools/helper.mjs: let browser = await wpw.launchChromium({ headless: true })',
+        ])
     })
 
-    it('R07-4 呼叫launchBrowser之測試檔全集為5個, 每檔至多呼叫一次(同檔共用瀏覽器, before起/after關)', function () {
-        //spec: 設計報告§5.2 會啟動真Chrome之測試檔每檔最多啟動一次
+    it('R07-3b 有頭與安裝版瀏覽器之啟動選項全集: headless:false、字串之channel只出現在launchBrowser之啟動行, 全庫無executablePath', function () {
+        //spec: 規則R09(預設全套0次有頭、0次安裝版瀏覽器啟動): 有頭或安裝版之選項只准存在於須明示開啟之唯一入口
+        let res = {
+            headed: /\bheadless\s*:\s*(false|!1)\b/,
+            channel: /\bchannel\s*:\s*['"`]/,
+            executable: /\bexecutablePath\s*:/,
+        }
+        let found = { headed: [], channel: [], executable: [] }
+        for (let f of allScripts()) {
+            let lines = fs.readFileSync(f, 'utf8').split(/\r?\n/)
+            lines.forEach((ln) => {
+                for (let k of Object.keys(res)) {
+                    if (res[k].test(ln)) {
+                        found[k].push(`${rel(f)}: ${ln.trim()}`)
+                    }
+                }
+            })
+        }
+        let line = 'test/tools/helper.mjs: let browser = await wpw.launchChromium({ headless: false, channel: \'chrome\' })'
+        assert.deepStrictEqual(found, { headed: [line], channel: [line], executable: [] })
+
+        //防空集合: 正例須命中(字面以變數組出, 免本檔原始碼自身命中); 受管headless shell之寫法與channel: undefined不得命中
+        let c = 'chan' + 'nel'
+        let h = 'head' + 'less'
+        assert(res.headed.test(`{ ${h}: false }`) && res.headed.test(`{${h}:!1}`))
+        assert(res.channel.test(`{ ${c}: 'msedge' }`) && res.channel.test(`{ ${c}: "chrome" }`))
+        assert(res.executable.test('{ executable' + 'Path: p }'))
+        assert(!res.headed.test(`{ ${h}: true }`) && !res.channel.test(`{ ${c}: undefined }`))
+    })
+
+    it('R07-4 呼叫launchBrowser(有頭)之測試檔全集為4個實機測試檔且其啟動所在之before第一行即skipUnlessRealChrome(this); 呼叫launchHeadlessBrowser之測試檔只有unit-compare; 每檔至多一次(同檔共用瀏覽器, before起/after關)', function () {
+        //spec: 設計報告§5.2 會啟動真Chrome之測試檔每檔最多啟動一次; 規則R09: 需有頭真Chrome與實體輸入者未明示開啟即this.skip()
         let users = {}
+        let headlessUsers = {}
         for (let f of allScripts()) {
             let r = rel(f)
-            if (!r.startsWith('test/') || r.startsWith('test/tools/')) {
+            if (!r.startsWith('test/') || r.startsWith('test/tools/') || r === 'test/unit-pwWiring.test.mjs') {
                 continue
             }
             let txt = fs.readFileSync(f, 'utf8')
@@ -118,17 +151,26 @@ describe('R07: 瀏覽器一律經w-playwright', function () {
             if (n > 0) {
                 users[r] = n
             }
+            let m = (txt.match(/\blaunchHeadlessBrowser\s*\(/g) || []).length
+            if (m > 0) {
+                headlessUsers[r] = m
+            }
         }
-        let names = Object.keys(users).filter((r) => r !== 'test/unit-pwWiring.test.mjs').sort()
-        assert.deepStrictEqual(names, [
-            'test/unit-ckPic.test.mjs',
-            'test/unit-compare.test.mjs',
-            'test/unit-mousekey.test.mjs',
-            'test/unit-runScp.test.mjs',
-            'test/unit-waitPics.test.mjs',
-        ])
-        for (let r of names) {
-            assert.strictEqual(users[r], 1, `${r}呼叫launchBrowser ${users[r]}次`)
+        assert.deepStrictEqual(users, {
+            'test/unit-ckPic.test.mjs': 1,
+            'test/unit-mousekey.test.mjs': 1,
+            'test/unit-runScp.test.mjs': 1,
+            'test/unit-waitPics.test.mjs': 1,
+        })
+        assert.deepStrictEqual(headlessUsers, { 'test/unit-compare.test.mjs': 1 })
+
+        //實機檔: 呼叫launchBrowser前最近之before(即含啟動者)之第一個陳述式須為閘門, 之後才有任何桌面截圖、AutoHotkey與啟動
+        for (let r of Object.keys(users)) {
+            let txt = fs.readFileSync(path.join(root, r), 'utf8')
+            let iLaunch = txt.search(/\blaunchBrowser\s*\(/)
+            let iBefore = txt.lastIndexOf('before(', iLaunch)
+            assert(iBefore >= 0, `${r}缺before`)
+            assert(/^before\(async function \(\) \{\s*skipUnlessRealChrome\(this\)\r?\n/.test(txt.slice(iBefore, iLaunch)), `${r}之啟動所在before第一行須為skipUnlessRealChrome(this)`)
         }
     })
 

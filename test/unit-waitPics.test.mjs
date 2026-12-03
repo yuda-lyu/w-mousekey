@@ -3,11 +3,12 @@ import path from 'path'
 import fs from 'fs'
 import sharp from 'sharp'
 import waitPics from '../src/waitPics.mjs'
-import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
+import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
 
 //同步原則: 載入後等頁面就緒並以桌面截圖見到目標為條件, 點擊後等#result之文字, 不以固定延時作同步手段;
-//waitPics自身之輪詢行為(輪次、等待、放棄)見unit-waitPicsTrace.test.mjs(以onTrace事件同步)
+//waitPics自身之輪詢行為(輪次、等待、放棄)與點擊目標圖中心見unit-waitPicsTrace.test.mjs(以onTrace事件同步, 截圖與滑鼠以替身, 不需桌面);
+//本檔以AHK對桌面做實體點擊並操作有頭之安裝版Chrome, 須設WMOUSEKEY_REAL_CHROME=1才跑(規則R09)
 describe('waitPics', function () {
     this.timeout(60000)
 
@@ -18,6 +19,7 @@ describe('waitPics', function () {
     let screenWidth, screenHeight
 
     before(async function () {
+        skipUnlessRealChrome(this)
         restoreBin = setBinEnv('waitPics') //執行檔取自repo bin/之本機鏡像, 不連網
         if (!(await checkAhk())) this.skip()
         if (!(await checkScreen())) this.skip()

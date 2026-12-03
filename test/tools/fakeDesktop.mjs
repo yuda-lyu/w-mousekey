@@ -2,6 +2,8 @@
 //使4個需真實桌面之測試檔(unit-mousekey、unit-runScp、unit-ckPic、unit-waitPics)不改一行即可實跑, 用以驗證測試輔助(test/tools/helper.mjs)之邏輯,
 //並於輸入層注入缺陷(變異)或延後送達(非缺陷之時序變異)以驗證測試仍抓得到缺陷、且不因送達延遲而誤報.
 //  注意: 不是真實桌面. Playwright之輸入同步送入頁面, 與AutoHotkey經OS非同步送達不同, 故只能驗證測試邏輯與變異, 不能取代真實桌面實跑.
+//  瀏覽器改用受管之headless shell(不啟動安裝版Chrome, 無視窗), 實體輸入與桌面截圖皆為替身, 故本檔載入時自行設WMOUSEKEY_REAL_CHROME=1使4個實機測試檔執行(規則R09);
+//  須已安裝headless shell(unit-compare等之取得即備妥, 或以w-playwright之ensureChromium()取得)
 //用法(只在mocha行程啟用, 檔名須含mocha):
 //  NODE_OPTIONS=--import=<本檔之file:///網址> node node_modules/mocha/bin/mocha.js --no-parallel test/unit-mousekey.test.mjs --timeout 180000
 //  FD_TREE: 被測樹根(含src/), 預設為本檔往上兩層(本套件根); 供對舊版快照(git archive解出之副本)實跑時指定;
@@ -23,10 +25,10 @@ if (/mocha/.test(process.argv[1] || '')) {
     let wpw = (await import('w-playwright')).default
     let sharp = (await import('sharp')).default
 
-    //以無頭取代有頭(經w-playwright之setBrowserTypeForTest: next(o)對o重走完整流程, 守門與恰一串--disable-features照舊), 並記下頁面供截圖與輸入使用
+    //以受管之headless shell取代有頭之安裝版Chrome(經w-playwright之setBrowserTypeForTest: next(o)對o重走完整流程, 守門與恰一串--disable-features照舊), 並記下頁面供截圖與輸入使用
     wpw.setBrowserTypeForTest({
         launch: async (opts, next) => {
-            let browser = await next({ ...opts, headless: true })
+            let browser = await next({ ...opts, headless: true, channel: undefined })
             let origNewPage = browser.newPage.bind(browser)
             browser.newPage = async (...a) => {
                 let p = await origNewPage(...a)
@@ -135,4 +137,7 @@ if (/mocha/.test(process.argv[1] || '')) {
             await deliver(action, args)
         },
     })
+
+    //上列替身皆已就位(瀏覽器為headless shell, 輸入與截圖不碰實體桌面), 才開啟實機測試開關
+    process.env.WMOUSEKEY_REAL_CHROME = '1'
 }
