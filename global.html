@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ckPic">ckPic</a></li><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
     
 </nav>
 
@@ -130,7 +130,710 @@
 
     
 
-    <h4 class="name" id="ensureBins"><span class="type-signature"></span>ensureBins<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
+    <h4 class="name" id="ckPic"><span class="type-signature type-signature-async">(async) </span>ckPic<span class="signature">(name, opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳</p>
+<p>整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。決定是否送出滑鼠動作之鍵(threshold、withClick、withDrag)、決定動作位置之鍵(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)與寫入目標fdTmp給了而無效即拒絕(未給、null、undefined取預設)，其餘鍵(fdTar、modeCompare)給了而非其種類者視為未給(取預設)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="ckPic.mjs.html">ckPic.mjs</a>, <a href="ckPic.mjs.html#line57">line 57</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>name</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名)字串</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>opt</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>{}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入設定物件，預設{}</p>
+                <h6>Properties</h6>
+                
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>fdTar</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'./pic'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入目標圖所在資料夾字串，非空字串，預設'./pic'</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>fdTmp</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'./_tmp'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入截圖與標示圖寫入之資料夾字串(寫入目標)，非空字串且不含NUL，預設'./_tmp'</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>modeCompare</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'gray'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入比對模式字串，'gray'或'color'，預設'gray'</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>x</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Integer</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>0</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入截取區域左上角X，非負整數，預設0，給了而無效即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>y</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Integer</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>0</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入截取區域左上角Y，非負整數，預設0，給了而無效即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>width</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Integer</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>1920</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入截取區域寬，正整數，預設1920，給了而無效即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>height</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Integer</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>1080</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入截取區域高，正整數，預設1080，給了而無效即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>threshold</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>0.9</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入相似度門檻(高於者通過)，有效數字，預設0.9，給了而無效即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>withClick</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>true</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入通過時是否點擊布林值，預設true，給了而非布林即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>withDrag</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入通過時是否拖曳布林值，預設false，給了而非布林即拒絕</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>dx</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>0</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入點擊位置相對目標圖中心之X偏移，有效數字，預設0，給了而無效即拒絕(dy、dx1、dy1、dx2、dy2同，後四者為拖曳起訖點之偏移)</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+            </td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳Promise，resolve回傳布林，true代表相似度高於threshold；圖檔或資料夾不存在、fdTmp建立失敗、截圖或比對失敗、opt或其拒絕類之鍵無效時reject</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Promise</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="ensureBins"><span class="type-signature type-signature-async">(async) </span>ensureBins<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
 
     
 
@@ -148,7 +851,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="ensureBins.mjs.html">ensureBins.mjs</a>, <a href="ensureBins.mjs.html#line25">line 25</a>
+        <a href="ensureBins.mjs.html">ensureBins.mjs</a>, <a href="ensureBins.mjs.html#line30">line 30</a>
     </li></ul></dd>
     
 
@@ -265,7 +968,7 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件, 交wsemi之fsEnsureBins(names、cacheDir、mirror、offline、onProgress等), pkgRoot固定為本套件根</p></td>
+            <td class="description last"><p>輸入設定物件, 交wsemi之fsEnsureBins(names、cacheDir、mirror、offline、onProgress等), pkgRoot固定為本套件根; 須為一般物件(未給、null、undefined視為{}), 否則reject(code為E_ARG)且不取任何檔</p></td>
         </tr>
 
     
@@ -291,7 +994,7 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
 
         
 <div class="param-desc">
-    <p>回傳Promise, resolve回傳{ [檔名]: 絕對路徑 }, reject回傳帶code之Error(E_OFFLINE_MISSING等)</p>
+    <p>回傳Promise, resolve回傳{ [檔名]: 絕對路徑 }, reject回傳帶code之Error(E_ARG、E_OFFLINE_MISSING等)</p>
 </div>
 
 
@@ -331,7 +1034,7 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line25">line 25</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line29">line 29</a>
     </li></ul></dd>
     
 
@@ -521,7 +1224,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line22">line 22</a>
+        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line24">line 24</a>
     </li></ul></dd>
     
 
@@ -701,13 +1404,13 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>讀取腳本檔並依序執行滑鼠點擊步驟</p>
-<p>腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列，腳本物件含repeat(重複次數，整數，負數為無限重複，預設1)、delay(每次重複完成後等待毫秒數，非負整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為整數，否則拋錯)與delay(點擊後等待毫秒數，整數，預設0)</p></li></ul></dd>
+<p>腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕，全部腳本物件檢測完才開始點擊)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為安全整數，否則拋錯)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="runScp.mjs.html">runScp.mjs</a>, <a href="runScp.mjs.html#line145">line 145</a>
+        <a href="runScp.mjs.html">runScp.mjs</a>, <a href="runScp.mjs.html#line155">line 155</a>
     </li></ul></dd>
     
 
@@ -986,13 +1689,14 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束</p>
-<p>每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，辨識所需之圖檔或資料夾不存在時ckPic拋錯，錯誤原樣向外拋出</p></li></ul></dd>
+<p>每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，辨識所需之圖檔或資料夾不存在時ckPic拋錯，錯誤原樣向外拋出</p>
+<p>numMax給了而無效即拒絕(未給、null、undefined取預設)，timeDelay給了而非其種類者視為未給(取預設)；opt須為一般物件，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="waitPics.mjs.html">waitPics.mjs</a>, <a href="waitPics.mjs.html#line21">line 21</a>
+        <a href="waitPics.mjs.html">waitPics.mjs</a>, <a href="waitPics.mjs.html#line24">line 24</a>
     </li></ul></dd>
     
 
@@ -1177,6 +1881,9 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
             
                 
 <span class="param-type">Integer</span>
+|
+
+<span class="param-type">String</span>
 
 
 
@@ -1203,7 +1910,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入最大輪數，預設60</p></td>
+            <td class="description last"><p>輸入最大輪數，非負安全整數(收數字字串，Infinity無效)，預設60，給了而無效即拒絕</p></td>
         </tr>
 
     
@@ -1216,7 +1923,10 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
             <td class="type">
             
                 
-<span class="param-type">Integer</span>
+<span class="param-type">Number</span>
+|
+
+<span class="param-type">String</span>
 
 
 
@@ -1243,7 +1953,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入每輪皆失敗後之等待毫秒數，預設1500</p></td>
+            <td class="description last"><p>輸入每輪皆失敗後之等待毫秒數，有效數字0~2147483647(收數字字串，可帶小數)，預設1500</p></td>
         </tr>
 
     
@@ -1358,7 +2068,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 04 2026 04:45:28 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 04 2026 22:31:15 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
