@@ -5,8 +5,7 @@ import size from 'lodash-es/size.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
-import isp0int from 'wsemi/src/isp0int.mjs'
-import isint from 'wsemi/src/isint.mjs'
+import iseint from 'wsemi/src/iseint.mjs'
 import cint from 'wsemi/src/cint.mjs'
 import delay from 'wsemi/src/delay.mjs'
 import pmSeries from 'wsemi/src/pmSeries.mjs'
@@ -30,7 +29,19 @@ let loadScript = async (fp) => {
     return data
 }
 
-let runSps = async (sps, trace) => {
+//getRepeat, repeat決定點擊次數(0即不點擊): 缺鍵、null取1, 給了而非安全整數即拒絕(不取預設)
+let getRepeat = (sp, ii) => {
+    let repeat = get(sp, 'repeat')
+    if (repeat === undefined || repeat === null) {
+        return 1
+    }
+    if (!iseint(repeat)) {
+        throw new Error(`invalid script[${ii}].repeat: must be a safe integer`)
+    }
+    return cint(repeat)
+}
+
+let runSps = async (sps, repeats, trace) => {
 
     let n = size(sps)
     for (let ii = 0; ii < sps.length; ii++) {
@@ -38,11 +49,7 @@ let runSps = async (sps, trace) => {
         let sp = sps[ii]
         // console.log('sp', sp)
 
-        let repeat = get(sp, 'repeat', 1)
-        if (!isint(repeat)) {
-            repeat = 1
-        }
-        repeat = cint(repeat)
+        let repeat = repeats[ii]
 
         let inf = repeat < 0
 
@@ -66,17 +73,19 @@ let runSps = async (sps, trace) => {
                 try {
 
                     let x = get(st, 'x')
-                    if (!isint(x)) {
+                    if (!iseint(x)) {
                         throw new Error(`invalid x[${x}]`)
                     }
+                    x = cint(x)
 
                     let y = get(st, 'y')
-                    if (!isint(y)) {
+                    if (!iseint(y)) {
                         throw new Error(`invalid y[${y}]`)
                     }
+                    y = cint(y)
 
                     let timeDelaySt = get(st, 'delay')
-                    if (!isint(timeDelaySt)) {
+                    if (!iseint(timeDelaySt, { use: 'timer' })) {
                         timeDelaySt = 0
                     }
                     timeDelaySt = cint(timeDelaySt)
@@ -108,9 +117,10 @@ let runSps = async (sps, trace) => {
             })
 
             let timeDelay = get(sp, 'delay', 0)
-            if (!isp0int(timeDelay)) {
+            if (!iseint(timeDelay, { use: 'timer' })) {
                 timeDelay = 0
             }
+            timeDelay = cint(timeDelay)
 
             //執行delay
             if (timeDelay > 0) {
@@ -135,7 +145,7 @@ let runSps = async (sps, trace) => {
 /**
  * 讀取腳本檔並依序執行滑鼠點擊步驟
  *
- * 腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列，腳本物件含repeat(重複次數，整數，負數為無限重複，預設1)、delay(每次重複完成後等待毫秒數，非負整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為整數，否則拋錯)與delay(點擊後等待毫秒數，整數，預設0)
+ * 腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕，全部腳本物件檢測完才開始點擊)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為安全整數，否則拋錯)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設
  *
  * @param {String} inputFile 輸入腳本檔路徑
  * @param {Object} [opt={}] 輸入設定物件，預設{}
@@ -157,11 +167,14 @@ let runScp = async (inputFile, opt = {}) => {
         return
     }
 
+    //全部腳本物件之repeat先檢測完, 才開始任何點擊
+    let repeats = sps.map(getRepeat)
+
     console.log(`running...(Press Ctrl+C to abort.)`)
     if (trace) {
         trace('start', { nSp: size(sps) })
     }
-    await runSps(sps, trace)
+    await runSps(sps, repeats, trace)
 
     console.log('finish')
     if (trace) {

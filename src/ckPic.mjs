@@ -1,8 +1,12 @@
-import get from 'lodash-es/get.js'
+import fs from 'fs'
+import isbol from 'wsemi/src/isbol.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import fsIsFile from 'wsemi/src/fsIsFile.mjs'
 import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
 import fsCreateFolder from 'wsemi/src/fsCreateFolder.mjs'
+import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import mk from './mousekey.mjs'
 import sc from './screen.mjs'
 import cp from './compare.mjs'
@@ -17,29 +21,92 @@ let getCenter = (r) => {
     }
 }
 
+//isFolderPath, 寫入目標之資料夾路徑: 非空且不含NUL字元之字串
+let isFolderPath = (v) => isestr(v) && !v.includes('\0')
+
+//isUsableFolder, 路徑(跟進目錄連結)是否為資料夾: 指向資料夾之目錄連結可寫入, 而fsIsFolder、fsCreateFolder只認資料夾本身
+let isUsableFolder = (fd) => {
+    try {
+        return fs.statSync(fd).isDirectory()
+    }
+    catch (err) {
+        return false
+    }
+}
+
+/**
+ * 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳
+ *
+ * 整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。決定是否送出滑鼠動作之鍵(threshold、withClick、withDrag)、決定動作位置之鍵(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)與寫入目標fdTmp給了而無效即拒絕(未給、null、undefined取預設)，其餘鍵(fdTar、modeCompare)給了而非其種類者視為未給(取預設)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)
+ *
+ * @param {String} name 輸入圖檔名稱(不含副檔名)字串
+ * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {String} [opt.fdTar='./pic'] 輸入目標圖所在資料夾字串，非空字串，預設'./pic'
+ * @param {String} [opt.fdTmp='./_tmp'] 輸入截圖與標示圖寫入之資料夾字串(寫入目標)，非空字串且不含NUL，預設'./_tmp'
+ * @param {String} [opt.modeCompare='gray'] 輸入比對模式字串，'gray'或'color'，預設'gray'
+ * @param {Integer|String} [opt.x=0] 輸入截取區域左上角X，非負整數，預設0，給了而無效即拒絕
+ * @param {Integer|String} [opt.y=0] 輸入截取區域左上角Y，非負整數，預設0，給了而無效即拒絕
+ * @param {Integer|String} [opt.width=1920] 輸入截取區域寬，正整數，預設1920，給了而無效即拒絕
+ * @param {Integer|String} [opt.height=1080] 輸入截取區域高，正整數，預設1080，給了而無效即拒絕
+ * @param {Number|String} [opt.threshold=0.9] 輸入相似度門檻(高於者通過)，有效數字，預設0.9，給了而無效即拒絕
+ * @param {Boolean} [opt.withClick=true] 輸入通過時是否點擊布林值，預設true，給了而非布林即拒絕
+ * @param {Boolean} [opt.withDrag=false] 輸入通過時是否拖曳布林值，預設false，給了而非布林即拒絕
+ * @param {Number|String} [opt.dx=0] 輸入點擊位置相對目標圖中心之X偏移，有效數字，預設0，給了而無效即拒絕(dy、dx1、dy1、dx2、dy2同，後四者為拖曳起訖點之偏移)
+ * @returns {Promise} 回傳Promise，resolve回傳布林，true代表相似度高於threshold；圖檔或資料夾不存在、fdTmp建立失敗、截圖或比對失敗、opt或其拒絕類之鍵無效時reject
+ */
 let ckPic = async(name, opt = {}) => {
     let b = false
 
+    //opt之讀取與檢測全部先於任何截圖、寫檔與滑鼠動作
+    let rd = getOptReader('w-mousekey ckPic', opt)
+
+    //決定是否送出滑鼠動作、或動作落在何處之鍵(安全相關): 未給取預設, 給了而無效即拒絕, 不改用預設
+
+    //rdNum, 實數類: 有效數字(含數字字串)取轉換後之數值
+    let rdNum = (key, def) => {
+        let v = rd.strict(key, undefined, (x) => isenum(x), 'a valid number')
+        return v === undefined ? def : Number(v)
+    }
+
+    //threshold, 點擊與拖曳之閘門
+    let threshold = rdNum('threshold', 0.9)
+
+    let withClick = rd.strict('withClick', true, isbol, 'a boolean')
+
+    let withDrag = rd.strict('withDrag', false, isbol, 'a boolean')
+
+    //fdTmp, 寫入目標: 給了而無效即拒絕(不改用預設夾)
+    let fdTmp = rd.strict('fdTmp', './_tmp', isFolderPath, 'a non-empty string without NUL characters')
+
     //fdTar
-    let fdTar = get(opt, 'fdTar', null)
-    if (!isestr(fdTar)) {
-        fdTar = './pic'
-    }
+    let fdTar = rd('fdTar', './pic', isestr, 'a non-empty string', `'./pic'`)
+
+    //modeCompare, 僅'color'為彩色比對, 其餘為灰階
+    let modeCompare = rd('modeCompare', 'gray', (v) => v === 'gray' || v === 'color', `one of 'gray', 'color'`, `'gray'`)
+
+    //擷取區域, 其左上角亦為點擊與拖曳位置之基準
+    let x = rd.strictInt('x', 0, { min: 0 }, 'a non-negative integer')
+    let y = rd.strictInt('y', 0, { min: 0 }, 'a non-negative integer')
+    let width = rd.strictInt('width', 1920, { min: 1 }, 'a positive integer')
+    let height = rd.strictInt('height', 1080, { min: 1 }, 'a positive integer')
+
+    //點擊與拖曳之偏移
+    let dx = rdNum('dx', 0)
+    let dy = rdNum('dy', 0)
+    let dx1 = rdNum('dx1', 0)
+    let dy1 = rdNum('dy1', 0)
+    let dx2 = rdNum('dx2', 0)
+    let dy2 = rdNum('dy2', 0)
+
+    //check fdTar
     if (!fsIsFolder(fdTar)) {
-        throw new Error(`opt.fdTar[${opt.fdTar}] is not a folder`)
+        throw new Error(`opt.fdTar[${fdTar}] is not a folder`)
     }
 
-    //fdTmp
-    let fdTmp = get(opt, 'fdTmp', null)
-    if (!isestr(fdTmp)) {
-        fdTmp = './_tmp'
+    //check fdTmp, 建夾失敗即中止(先於截圖); 指向資料夾之目錄連結照舊可用
+    if (!isUsableFolder(fdTmp)) {
+        chkFsResult(fsCreateFolder(fdTmp), 'ckPic: failed to create the folder of opt.fdTmp')
     }
-    if (!fsIsFolder(fdTmp)) {
-        fsCreateFolder(fdTmp)
-    }
-
-    //modeCompare
-    let modeCompare = get(opt, 'modeCompare', 'gray')
 
     //useToGray
     let useToGray = true
@@ -56,17 +123,6 @@ let ckPic = async(name, opt = {}) => {
     //fpAll, fpDet
     let fpAll = `${fdTmp}/${name}.all.png`
     let fpDet = `${fdTmp}/${name}.det.png`
-
-    let x = get(opt, 'x', 0)
-    let y = get(opt, 'y', 0)
-    let width = get(opt, 'width', 1920)
-    let height = get(opt, 'height', 1080)
-
-    let threshold = get(opt, 'threshold', 0.9)
-
-    let withClick = get(opt, 'withClick', true)
-
-    let withDrag = get(opt, 'withDrag', false)
 
     //screenSave
     await sc.screenSave(x, y, width, height, fpAll)
@@ -90,9 +146,6 @@ let ckPic = async(name, opt = {}) => {
 
         if (withClick) {
 
-            let dx = get(opt, 'dx', 0)
-            let dy = get(opt, 'dy', 0)
-
             //mouseClick
             await mk.mouseClick(r.cx + x + dx, r.cy + y + dy)
             // console.log('mouseClick',r.cx, r.cy)
@@ -100,11 +153,6 @@ let ckPic = async(name, opt = {}) => {
         }
 
         if (withDrag) {
-
-            let dx1 = get(opt, 'dx1', 0)
-            let dy1 = get(opt, 'dy1', 0)
-            let dx2 = get(opt, 'dx2', 0)
-            let dy2 = get(opt, 'dy2', 0)
 
             //mouseDrag
             await mk.mouseDrag(r.cx + x + dx1, r.cy + y + dy1, r.cx + x + dx2, r.cy + y + dy2)

@@ -1,0 +1,240 @@
+import assert from 'assert'
+import path from 'path'
+import fs from 'fs'
+import cp from 'child_process'
+import sharp from 'sharp'
+import sc from '../src/screen.mjs'
+import mk from '../src/mousekey.mjs'
+import ckPic from '../src/ckPic.mjs'
+import ensureBins from '../src/ensureBins.mjs'
+import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
+import { setBinEnv, toolsDir, repoDir } from './tools/binEnv.mjs'
+import { openDirLinks } from './tools/dirLink.mjs'
+
+//實體輸入之守門: 決定送出幾次實體輸入之參數無效即拒絕(dspec〈輸入參數之檢測機制〉§11安全相關鍵、K2帶預設值之位置參數視同opt鍵、V5 null視為未給)、
+//init之函數每鍵只讀一次(V11)且讀取範圍不變、薄包裝ensureBins拒收非一般物件之opt(V4)、寫入目標夾建立失敗即中止於截圖之前(V17).
+//滑鼠鍵盤與截圖一律以替身, 不啟動AutoHotkey與截圖exe
+
+describe('mousekey與screen之init、count、amount', function () {
+    this.timeout(60000)
+
+    let restoreBin = null
+    let out = null
+
+    before(function () {
+        restoreBin = setBinEnv('inputGuardChild') //子行程若落到真實路徑, 執行檔取自本機鏡像(不連網), 而啟動本身被子行程攔下
+        let r = cp.spawnSync(process.execPath, [path.join(toolsDir, 'inputChild.mjs')], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        out = JSON.parse(r.stdout.trim().split('\n').pop())
+    })
+    after(function () {
+        if (restoreBin) restoreBin()
+    })
+
+    //expectTimes, 由給定值之標籤推得應有之結果
+    let expectTimes = (name, head, def) => {
+        let ok = (n) => ({ error: null, args: [[...head, `number:${n}`]] })
+        let bad = { error: `invalid ${name}: must be a non-negative integer`, args: [] }
+        let r = { 'undef': ok(def), 'null': ok(def), '2': ok(2), '0': ok(0), '\'3\'': ok(3), '\' 4 \'': ok(4) }
+        for (let label of ['\'abc\'', '\'\'', 'inf', 'nan', '1.5', '\'1.5\'', '-1', '\'-1\'', 'true', 'false', '\'0x2\'', '{}', '2**53']) {
+            r[label] = bad
+        }
+        return r
+    }
+
+    it('mouseClick之count: 未給與null取1, 數字字串轉為數值; 給了而非非負整數即拒絕, 不送出任何輸入', function () {
+        //spec §11、K2、K4、V5
+        assert.deepStrictEqual(out.click, expectTimes('count', ['number:10', 'number:20', 'string:left'], 1))
+    })
+
+    it('mouseScroll之amount: 未給與null取3, 數字字串轉為數值; 給了而非非負整數即拒絕, 不送出任何輸入', function () {
+        //spec §11、K2、K4、V5
+        assert.deepStrictEqual(out.scroll, expectTimes('amount', ['number:10', 'number:20', 'string:up'], 3))
+    })
+
+    //expectContent, 由給定值之標籤推得應有之結果: 字串原樣、有限數字字串化, 其餘拒絕且不送出
+    let expectContent = (name) => {
+        let ok = (s) => ({ error: null, args: [[`string:${s}`]] })
+        let bad = { error: `invalid ${name}: must be a string or a finite number`, args: [] }
+        let r = { '\'ab\'': ok('ab'), '\'\'': ok(''), '\' \'': ok(' '), '\'undefined\'': ok('undefined'), '5': ok('5'), '0': ok('0'), '-0': ok('0'), '-1.5': ok('-1.5') }
+        for (let label of ['undef', 'null', 'nan', 'inf', 'true', 'false', '{}', '[]', '[\'a\']', 'new String', 'bigint', 'function', 'symbol']) {
+            r[label] = bad
+        }
+        return r
+    }
+
+    for (let [fn, name] of [['sendChar', 'char'], ['sendString', 'str'], ['sendCombo', 'combo']]) {
+        it(`${fn}: 只送字串與有限數字; undefined、null與其他值拒絕, 不鍵入任何字樣`, function () {
+            //spec: 不得把undefined、null、物件等字串化後送出
+            assert.deepStrictEqual(out[fn], expectContent(name))
+        })
+    }
+
+    it('mouseDblClick: 點擊次數2', function () {
+        assert.deepStrictEqual(out.dbl, [['number:5', 'number:6', 'string:left', 'number:2']])
+    })
+
+    it('init讀取範圍不變: 繼承屬性與類別原型方法上之替身照舊採用', function () {
+        //spec 主控裁示: 只改為每鍵讀一次, 不改讀取範圍(類別實例上之替身被忽略會改用真實滑鼠鍵盤)
+        assert.deepStrictEqual(out.mkInherited, ['inherited'])
+        assert.deepStrictEqual(out.mkProto, ['proto'])
+        assert.strictEqual(out.scInherited, 'inherited')
+    })
+
+    it('init每鍵只讀一次: 檢測之值即儲存之值', function () {
+        //spec V11
+        assert.deepStrictEqual(out.mkOnce, { reads: 1, calls: ['first'], error: null })
+        assert.deepStrictEqual(out.scOnce, { reads: 1, shot: 'first' })
+    })
+
+    it('上列各案皆未落到真實之啟動路徑', function () {
+        assert.deepStrictEqual(out.real, [])
+    })
+})
+
+
+describe('ensureBins之opt', function () {
+    this.timeout(60000)
+
+    let restoreBin = null
+    let origFetch = null
+
+    before(function () {
+        restoreBin = setBinEnv('inputGuardBins') //本機鏡像、離線
+        origFetch = globalThis.fetch
+        globalThis.fetch = () => Promise.reject(new Error('global fetch must not be used'))
+    })
+    after(function () {
+        globalThis.fetch = origFetch
+        if (restoreBin) restoreBin()
+    })
+
+    it('非一般物件即拒收(E_ARG), 不取任何檔; 自帶pkgRoot之類別實例亦拒收', async function () {
+        //自帶pkgRoot與names之類別實例: 原樣交下層時下層照收(只在缺pkgRoot時才拒)
+        class Carry {
+            constructor() {
+                this.pkgRoot = repoDir
+                this.names = 'zclick.ahk'
+            }
+        }
+        for (let [label, v] of [['string', 'abc'], ['number', 5], ['zero', 0], ['empty string', ''], ['false', false], ['array', []], ['function', () => {}], ['map', new Map()], ['class instance', new Carry()]]) {
+            //spec V4: 本入口有嚴格鍵, opt非一般物件即拒; V19訊息不帶值
+            let err = await ensureBins(v).then(() => null, (e) => e)
+            assert.deepStrictEqual(err && [err.message, err.code, err.step], ['invalid opt: must be a readable object', 'E_ARG', 'argument'], label)
+        }
+        assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒收須先於任何取檔')
+    })
+
+    it('回傳Promise之失敗通道: 拒收為reject, 不同步拋錯', function () {
+        let p = ensureBins('abc')
+        assert.strictEqual(typeof p.then, 'function')
+        return assert.rejects(() => p, { code: 'E_ARG' })
+    })
+
+    it('一般物件、null與未給照舊取檔', async function () {
+        let r1 = await ensureBins({ names: 'zclick.ahk' })
+        assert.deepStrictEqual(Object.keys(r1), ['zclick.ahk'])
+        let o = Object.create(null)
+        o.names = 'zdrag.ahk'
+        assert.deepStrictEqual(Object.keys(await ensureBins(o)), ['zdrag.ahk'])
+        let all = Object.keys(await ensureBins()).sort()
+        assert.deepStrictEqual(Object.keys(await ensureBins(null)).sort(), all)
+        assert.ok(all.length > 2)
+    })
+})
+
+
+describe('ckPic建立fdTmp之結果', function () {
+    this.timeout(60000)
+
+    let dir = path.join(testDir, '_tmp', 'inputGuard')
+    let picDir = path.join(dir, 'pic')
+    let orig = { screenSave: sc.screenSave, mouseClick: mk.mouseClick }
+    let screenPresent = null
+    let shots = []
+    let clicks = []
+    let links = null //目錄連結夾具之位置: 首選dir, 不能建連結時改用系統暫存夾(tools/dirLink.mjs)
+
+    let run = (fdTmp) => ckPic('target', { fdTar: picDir, fdTmp, x: 0, y: 0, width: 400, height: 240, threshold: 0.9 })
+
+    //skipLinkPart, 兩處皆不能建目錄連結時略過需連結之部分: 原因寫入案名與紀錄, 列為pending而非通過(不需連結之斷言須先於本函數執行)
+    let skipLinkPart = (ctx, part) => {
+        ctx.test.title += ` [略過${part}: ${links.reason}]`
+        console.log(`    [dir-link] 略過${part}: ${links.reason}`)
+        ctx.skip()
+    }
+
+    before(async function () {
+        await ensureImages()
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(picDir, { recursive: true })
+        fs.copyFileSync(path.join(imgsDir, 'target.png'), path.join(picDir, 'target.png'))
+        links = openDirLinks(dir)
+        if (links.moved) {
+            console.log(`    [dir-link] ${links.reason}`)
+        }
+        screenPresent = await sharp({ create: { width: 400, height: 240, channels: 3, background: { r: 224, g: 224, b: 224 } } })
+            .composite([{ input: path.join(imgsDir, 'target.png'), left: 120, top: 70 }]).png().toBuffer()
+        sc.screenSave = async (x, y, width, height, fp) => {
+            shots.push(fp)
+            fs.writeFileSync(fp, screenPresent)
+            return screenPresent
+        }
+        mk.mouseClick = async (x, y) => {
+            clicks.push([x, y])
+        }
+    })
+
+    after(function () {
+        sc.screenSave = orig.screenSave
+        mk.mouseClick = orig.mouseClick
+        //先逐一拆除目錄連結, 再遞迴刪除
+        if (links) links.close()
+        fs.rmSync(dir, { recursive: true, force: true })
+        try {
+            fs.rmdirSync(path.join(testDir, '_tmp'))
+        }
+        catch { /* 尚有其他測試之暫存時非空, 略過 */ }
+    })
+
+    beforeEach(function () {
+        shots = []
+        clicks = []
+    })
+
+    it('fdTmp為既有檔案、檔案之下層、懸空之目錄連結: 建夾失敗即拒絕, 先於截圖與點擊', async function () {
+        let fpFile = path.join(dir, 'a-file')
+        fs.writeFileSync(fpFile, 'x')
+        let fds = [fpFile, path.join(fpFile, 'sub')]
+        if (links.ok) {
+            let fdGone = path.join(links.dir, 'gone')
+            fs.mkdirSync(fdGone)
+            let dangling = links.link(fdGone, 'dangling')
+            fs.rmdirSync(fdGone)
+            //夾具之前提: 連結本身在, 其目標不在
+            assert.deepStrictEqual([fs.lstatSync(dangling).isSymbolicLink(), fs.existsSync(dangling)], [true, false])
+            fds.push(dangling)
+        }
+        for (let fdTmp of fds) {
+            //spec V17: 失敗須先於副作用; 訊息為固定詞彙, 不帶路徑
+            await assert.rejects(() => run(fdTmp), (err) => err.message === 'ckPic: failed to create the folder of opt.fdTmp', path.basename(fdTmp))
+        }
+        assert.deepStrictEqual([shots, clicks], [[], []])
+        if (!links.ok) skipLinkPart(this, '懸空之目錄連結')
+    })
+
+    it('fdTmp不存在即建立; 指向資料夾之目錄連結照舊可用', async function () {
+        let fdNew = path.join(dir, 'new', 'deep')
+        assert.strictEqual(await run(fdNew), true)
+        assert.ok(fs.existsSync(path.join(fdNew, 'target.det.png')))
+        if (!links.ok) skipLinkPart(this, '指向資料夾之目錄連結')
+        let fdReal = path.join(links.dir, 'real')
+        fs.mkdirSync(fdReal)
+        let fdLink = links.link(fdReal, 'linked')
+        //夾具之前提: 是連結, 且指向資料夾
+        assert.deepStrictEqual([fs.lstatSync(fdLink).isSymbolicLink(), fs.statSync(fdLink).isDirectory()], [true, true])
+        assert.strictEqual(await run(fdLink), true)
+        assert.ok(fs.existsSync(path.join(fdReal, 'target.det.png')), '產物寫入連結所指之資料夾')
+        assert.strictEqual(clicks.length, 2)
+    })
+})

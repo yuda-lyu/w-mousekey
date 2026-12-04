@@ -1,4 +1,8 @@
 import execProcess from 'wsemi/src/execProcess.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import iseint from 'wsemi/src/iseint.mjs'
+import cint from 'wsemi/src/cint.mjs'
 import ensureBins from './ensureBins.mjs'
 import ks from './keySyntax.mjs'
 
@@ -23,8 +27,9 @@ let _moukeyExternal = null
  *     sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v', 'F5')
  */
 function init(opt = {}) {
-    if (typeof opt.moukey === 'function') {
-        _moukeyExternal = opt.moukey
+    let fn = opt.moukey //只讀一次: 檢測之值即儲存之值
+    if (isfun(fn)) {
+        _moukeyExternal = fn
         _initialized = true
     }
 }
@@ -96,10 +101,23 @@ function getMoukey() {
 }
 
 
+//toTimes, 決定送出幾次實體輸入之參數(count、amount): 未給(undefined、null)取預設, 數字字串轉為數值, 給了而非非負整數即拒絕(不取預設)
+function toTimes(v, def, name) {
+    if (v === undefined || v === null) {
+        return def
+    }
+    if (!iseint(v, { min: 0 })) {
+        throw new Error(`invalid ${name}: must be a non-negative integer`)
+    }
+    return cint(v)
+}
+
+
 async function mouseClick(x, y, button = 'left', count = 1) {
+    let n = toTimes(count, 1, 'count')
     let mkc = getMoukey()
     let btn = normalizeBtn(button)
-    await mkc('click', [x, y, btn, count])
+    await mkc('click', [x, y, btn, n])
 }
 
 async function mouseDblClick(x, y, button = 'left') {
@@ -115,24 +133,40 @@ async function mouseDrag(x1, y1, x2, y2, button = 'left') {
 }
 
 async function mouseScroll(x, y, direction, amount = 3) {
+    let n = toTimes(amount, 3, 'amount')
     let mkc = getMoukey()
     let dir = normalizeDir(direction)
-    await mkc('scroll', [x, y, dir, amount])
+    await mkc('scroll', [x, y, dir, n])
 }
 
+//toContent, 送出之鍵盤內容: 字串原樣, 有限數字字串化; 其餘(含undefined、null)拒絕, 免得把'undefined'、'[object Object]'等字樣鍵入
+function toContent(v, name) {
+    if (isstr(v)) {
+        return v
+    }
+    if (typeof v === 'number' && Number.isFinite(v)) {
+        return `${v}`
+    }
+    throw new Error(`invalid ${name}: must be a string or a finite number`)
+}
+
+
 async function sendChar(char) {
+    let s = toContent(char, 'char')
     let mkc = getMoukey()
-    await mkc('sendChar', [`${char}`])
+    await mkc('sendChar', [s])
 }
 
 async function sendString(str) {
+    let s = toContent(str, 'str')
     let mkc = getMoukey()
-    await mkc('sendString', [`${str}`])
+    await mkc('sendString', [s])
 }
 
 async function sendCombo(combo) {
+    let s = toContent(combo, 'combo')
     let mkc = getMoukey()
-    await mkc('sendCombo', [`${combo}`])
+    await mkc('sendCombo', [s])
 }
 
 

@@ -2,6 +2,38 @@
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
 
+## 2026-12-04 Windows 沙箱之掛載資料夾不能建 junction(mk896d;規則 R11)
+
+- **現象**:主機全套全綠,發布前之沙箱全套兩案紅:`EPERM: operation not permitted, symlink 'C:\work\…\gone' -> 'C:\work\…\dangling'`.`sbx-run` 把套件快照掛成 `C:\work`,掛載夾內不能建目錄連結;沙箱自身之磁碟可建.
+- **作法**:先實建一個探測連結(不以平台或路徑猜),不能建才換位置;`test/tools/dirLink.mjs`.
+- **主機上重現沙箱情境**:以預載包 `fs.symlinkSync`,對含 `test/_tmp` 之路徑拋 `EPERM`(換位置那一路),對全部路徑拋(略過那一路);不必在測試碼留開關.
+- **用到檔案系統特性(連結、鎖、權限、監看)之新測試,交付前以 `sbx-run … --cmd "npx mocha <該檔>"` 單檔跑一次**:主機綠不代表發布流程綠.
+
+## 2026-12-04 位置類鍵與鍵入內容改為無效即拒絕(mk896c;規則 R10)
+
+- **字串化即送出是危險寫法**:`` `${v}` `` 讓 `undefined`、`null`、物件都成為可鍵入之文字(`zsend.ahk` 直接 `SendText(參數)`).送出內容須先判種類.
+- **座標之拒絕判準**:決定落點之鍵取預設會「點得成、但點錯」,比報錯更糟;原版對 `x`／`y`／`width`／`height` 之無效值本由 `sharp` 拋錯而不點擊,中途改取預設反而變成照點.改寫入口檢測時,要比較**原版對該無效值之結果**,不只看新舊兩版程式.
+- **以替身量「修前行為」之陷阱**:把 `sc.screenSave` 換成替身後量到「`x:'10'` 造成座標字串串接」,但真實路徑會先在 `sharp.extract` 拋錯,走不到點擊.修前行為之敘述要在不經替身的那一段另行驗證.
+- **`AutoHotkey` 腳本只讀不跑**:判斷參數如何被使用可讀 `bin/*.ahk`;需實跑才能確定之行為(如 `Click` 對空字串)會送出實體輸入,只能標為推定.
+
+## 2026-12-04 實體輸入類參數改為無效即拒絕(mk896b;規則 R10)
+
+- **「取預設」對實體輸入是危險方向**:`withClick` 預設 `true`,依「非布林取預設」時 `'false'`、`0` 照樣點擊;`numMax` 之 `'abc'`、`-1` 原為 0 輪,改取預設 60 反而新增點擊.決定是否／幾次送出實體輸入之鍵要拒絕,不是取預設.
+- **`fsEnsureBins` 不拒非一般物件**:它以 `{...預設, ...opt}` 併入、不檢物件種類;字串、數字、陣列只是因缺 `pkgRoot` 而被拒(訊息指 `pkgRoot`),自帶 `pkgRoot` 之類別實例照常執行.薄包裝要自己拒.
+- **指向資料夾之目錄連結**:`fsIsFolder` 回 `false`、`fsCreateFolder` 回 `invalid fd: must be a folder or not exist`,但寫入可行.把「忽略建夾結果」改成 `chkFsResult` 會改壞以 junction 當輸出夾之用法,須先以 `statSync`(跟進連結)判斷.
+- **`init` 之測試要在子行程**:`mk.init`／`sc.init` 只增不減;子行程先把 `execFile`、`spawn` 換成拋錯,替身未被採用時也到不了真實 AutoHotkey.
+- **等價變異**:`similarity > threshold` 之比較本即把字串轉數值,拿掉 `Number()` 不可觀察(以隨機對拍佐證).
+
+## 2026-12-04 數值與布林 opt 之檢測與轉換(mk896,排程第 896 項;規則 R10)
+
+- **範圍選用之陷阱**:整數之「個數」鍵若用 `iseint` 之 `use:'count'`,上限 4294967295 以上之合法值(如 `Number.MAX_SAFE_INTEGER` 當作「幾乎無限」)會靜默改成預設,與「合法輸入行為不變」牴觸(獨立複審指出);以舊行為接受之範圍為準,`numMax` 用 `{ min: 0 }`.
+- **不啟動任何桌面程式地跑全套**:`launchGuard` 只擋安裝版瀏覽器、AutoHotkey 之輸入腳本與外連;`api-ensureBins` 另會實跑 `AutoHotkey64.exe`(ExitApp 腳本)與截圖 exe,`unit-screen` 亦實截桌面.需完全不啟動時,另以預載拒絕檔名為 `AutoHotkey*.exe`／`screenCapture*.exe` 之啟動,並以 `--grep "a script with only ExitApp" --invert` 排除該案、`WMOUSEKEY_TEST_NO_DESKTOP=1` 略過實截案(`unit-screen` 4 案因而 pending);桌面類另以 `fakeDesktop.mjs` 跑 4 個實機檔與 `unit-screen`.
+- **修前紅之鏡像**:以 `git show HEAD:<src 檔>` 逐檔寫入 `tmp/` 下之鏡像根(連同現行 `test/`、`bin/`、`package.json`),相依沿父目錄解析;`recScp` 之子行程測試需 `bin/` 實檔作本機鏡像來源.
+- **修前版會寫到套件根之輸入**:`fdTmp` 無效值在舊版落回 `./_tmp`;應被拒之路徑案一律以夾具內暫存夾為工作目錄,並讓截圖替身只寫入夾具內路徑.
+- **污染 `Object.prototype` 會使 `opencv-js` 失敗**(`fields[fieldName].write is not a function`,其值物件以 `for-in` 走訪);驗「只讀自有屬性」時先替身化影像比對.
+- **OpenCV 線寬上限 32767**:超過時 `rectangle`／`circle` 拋出非 `Error` 之數值(訊息形如 `the number … was thrown`).
+- **合成畫面之鑑別力**:目標圖原樣貼在灰底時,灰階與彩色比對之相似度皆為 1.0,分不出 `useToGray`;改用不含目標圖之畫面.
+
 ## 2026-12-04 預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連(mk859,排程第 859 項;規則 R09)
 
 - **盤點結果**:改前預設全套有 5 個測試檔經 `launchBrowser()` 啟動**有頭安裝版 Chrome**(`unit-compare` 無條件);外連只有一處且平日看不出——測試起之 `npm pack` 在 npm 每週更新檢查到期時連 registry(`npm_config_cache` 指空夾即重現),加 `--no-update-notifier` 即消.

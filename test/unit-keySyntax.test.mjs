@@ -67,14 +67,27 @@ describe('keySyntax.xdotoolToAhk', function () {
         assert.strictEqual(ks.xdotoolToAhk('ctrl+shift+Tab'), '^+{Tab}')
     })
 
+    it('分割: 各段去頭尾空白(含換行與全形空白), 略過空段', function () {
+        //spec: 以'+'分割後各段去頭尾空白, 空段略過
+        assert.strictEqual(ks.xdotoolToAhk(' ctrl +  v '), '^v')
+        assert.strictEqual(ks.xdotoolToAhk('ctrl+\n shift　+t'), '^+t')
+        assert.strictEqual(ks.xdotoolToAhk('ctrl++v+'), '^v')
+    })
+
+    it('僅分隔字元與空白拋錯', function () {
+        assert.throws(() => ks.xdotoolToAhk('+'), /empty input/)
+        assert.throws(() => ks.xdotoolToAhk(' + + '), /empty input/)
+    })
+
     it('未知modifier拋錯', function () {
         assert.throws(() => ks.xdotoolToAhk('xyz+v'), /unknown modifier/)
     })
 
     it('空字串/非字串拋錯', function () {
-        assert.throws(() => ks.xdotoolToAhk(''))
-        assert.throws(() => ks.xdotoolToAhk(null))
-        assert.throws(() => ks.xdotoolToAhk(undefined))
+        //spec: 非非空字串即以invalid input拒絕(與分割後無任何按鍵之empty input區分)
+        for (let v of ['', null, undefined, 5, true, {}, ['a']]) {
+            assert.throws(() => ks.xdotoolToAhk(v), /invalid input/, String(v))
+        }
     })
 
 })

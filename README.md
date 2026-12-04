@@ -148,6 +148,40 @@ catch (err) {
 
 本版不保留舊版相容(程式碼品質優先,破壞性變更由下游連帶修正):
 
+### 決定實體輸入與寫入目標之參數:給了而無效即拒絕
+
+下列參數決定是否送出滑鼠鍵盤輸入、送出幾次、落在何處、送出什麼,或寫入何處.**給了而無效即拒絕**(回傳之 Promise reject),不改用預設,且先於任何截圖與滑鼠鍵盤動作;選填者之未給、`null`、`undefined` 取預設,必須之內容參數則無預設、一併拒絕:
+
+| 入口 | 參數 | 有效值 | 原本之行為 |
+|---|---|---|---|
+| `mouseClick` / `mouseScroll` | `count` / `amount` | 非負整數(收數字字串) | 原值字串化交 AutoHotkey 解讀(`null` 為字串 `null`,現取預設) |
+| `sendChar` / `sendString` / `sendCombo` | 內容(`char` / `str` / `combo`) | 字串(含空字串;`sendCombo('')` 之 AutoHotkey 路徑照舊拒絕)或有限數字;`undefined`、`null` 亦拒絕 | 任意值字串化後送出,`sendString(undefined)` 會鍵入 `undefined` 字樣 |
+| `ckPic`(`ckPics`、`waitPics` 經之) | `x`、`y`;`width`、`height` | 非負整數;正整數(收數字字串) | 數字字串、`null` 與其他無效值由截圖裁切拋錯、不點擊(現收數字字串,`null` 取預設) |
+| 同上 | `dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2` | 有效數字(收數字字串) | 原值直接相加後交 AutoHotkey:`dx: '5'` 成字串串接而點到錯誤位置 |
+| `ckPic`(`ckPics`、`waitPics` 經之) | `withClick`、`withDrag` | `true`、`false` | 依真假值:`'false'` 會點擊、拖曳;`0`、`null` 不點擊(`null` 現取預設 `true`,要不點擊請給 `false`) |
+| 同上 | `threshold` | 有效數字(收數字字串) | `null` 當 0(相似度大於 0 即點擊);非數字字串永不通過 |
+| 同上 | `fdTmp`(截圖寫入夾) | 非空字串 | 非字串或空字串改用 `./_tmp` |
+| `waitPics` | `numMax` | 非負安全整數(收數字字串);**`Infinity` 不再代表無限** | `Infinity` 輪詢到找到為止;`'abc'` 為 0 輪 |
+| `runScp` 之腳本 | `repeat` | 安全整數,負數代表無限重複;**`Infinity` 不再代表無限** | 非整數取 1 照樣點擊;全部腳本物件現於任何點擊前檢測完 |
+
+- 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be a non-negative integer`、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`、`invalid script[<序號>].repeat: must be a safe integer`.
+- `dx1`～`dy2` 即使 `withDrag` 為 `false`、`dx`／`dy` 即使 `withClick` 為 `false`,給了無效值仍拒絕.
+- `ckPic` 建立 `fdTmp` 失敗(如該路徑為既有檔案)時於截圖前 reject `ckPic: failed to create the folder of opt.fdTmp`(原忽略結果,截圖後寫檔才失敗);指向資料夾之目錄連結照舊可用.
+- `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).
+- `mousekey.init`、`screen.init` 之函數鍵只讀一次;可採用之物件不變(含繼承屬性與類別實例).
+
+### 其他數值與布林之檢測與轉換
+
+涉及 `ckPic`、`ckPics`、`waitPics`、`compare`、`runScp`、`recScp`.合法之數值型別輸入行為不變;下列為變更:
+
+- 數值收數字字串(可含頭尾空白、科學記號)並**使用轉換後之值**:`ckPic` 之 `x`、`y`、`width`、`height`、`threshold`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`,`waitPics` 之 `numMax`、`timeDelay`,`compare` 之 `drawBorderWidth`、`drawCircleRadius`,腳本(`runScp`)之 `repeat`、`x`、`y`、`delay`.原本 `dx: '5'` 會與中心座標做字串串接而點到錯誤位置.
+- 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`;`ckPic` 之 `fdTar`、`modeCompare` 照舊取預設.
+- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`ckPics([])` 未呼叫 `ckPic`,`waitPics` 之 `numMax: 0` 亦未呼叫,二者不檢 `ckPic` 之鍵.`opt.debug: true` 時,改用預設之鍵會輸出警告.
+- 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯);`delay` 非 0~2147483647 之整數取 0.
+- `recScp` 寫腳本檔失敗時以離開碼 1 結束並輸出原因(原本離開碼 0、無任何訊息).
+
+### 外部執行檔取得方式
+
 - 移除 `getAhk()`、`ensureAhk()`、`getScreenCapture()`、`ensureScreenCapture()`(原 `src/getAhk.mjs`、`src/getScreenCapture.mjs` 及 `WMousekey` 之同名屬性).改用 `ensureBins({ names })`,回傳 `{ [檔名]: 絕對路徑 }`;原回傳之 `ahkExePath`、`ahkScriptPathClick` 等欄位不再提供.
 - 移除環境變數 `WMOUSEKEY_AHK_DIR`、`WMOUSEKEY_SCREENCAPTURE_EXE`(自行指定、不校驗之檔)與 `WMOUSEKEY_CACHE_DIR`.改用 `W_BIN_MIRROR`(本地資料夾或內網 HTTP,其內之檔仍以清單校驗)、`W_BIN_OFFLINE`、`W_BIN_CACHE`.
 - 快取位置由 `%LOCALAPPDATA%\w-mousekey\<提交前 12 碼>\`(非 Windows 為 `$XDG_CACHE_HOME/w-mousekey/...`)改為 `<套件根>/bin-cache/<sha256>/<檔名>`(或 `W_BIN_CACHE`);舊快取夾不再使用,可自行刪除.

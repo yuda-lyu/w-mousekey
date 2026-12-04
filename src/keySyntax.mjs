@@ -6,6 +6,10 @@
 //   'Return'      -> '{Enter}'
 //   'super+l'     -> '#l'
 
+import isestr from 'wsemi/src/isestr.mjs'
+import sep from 'wsemi/src/sep.mjs'
+
+
 let MODIFIERS = {
     'ctrl': '^',
     'control': '^',
@@ -64,11 +68,11 @@ for (let i = 1; i <= 24; i++) {
 
 
 function xdotoolToAhk(input) {
-    if (typeof input !== 'string' || input.length === 0) {
+    if (!isestr(input)) {
         throw new Error(`xdotoolToAhk: invalid input: ${input}`)
     }
 
-    let tokens = input.split('+').map((t) => t.trim()).filter((t) => t.length > 0)
+    let tokens = sep(input, '+') //以'+'分割後去頭尾空白, 略過空段
     if (tokens.length === 0) {
         throw new Error(`xdotoolToAhk: empty input`)
     }

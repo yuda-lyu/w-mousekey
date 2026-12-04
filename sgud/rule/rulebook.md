@@ -15,6 +15,8 @@
 | R07 | 測試啟動之 Chromium 系瀏覽器一律經自有套件 `w-playwright`(dev 依賴),不直接依賴或匯入 `playwright`／`playwright-core`(全庫規則 R-PW-ONLY、R-PW-WIRING 之本套件落實);啟動點收斂為 `test/tools/helper.mjs` 之 `launchBrowser()`(有頭)與 `launchHeadlessBrowser()`(headless shell) | `test/unit-pwOnly.test.mjs`,`test/unit-pwWiring.test.mjs` |
 | R08 | 需 Playwright 受管瀏覽器(headless shell,約 130 MB)之測試,於 `before` 集中取得(`test/tools/pwInstall.mjs`,時限對齊安裝預算 `PW_INSTALL_BUDGET_MS`=900000),不在 `it` 內取得;取得失敗即失敗,只有明確離線(`W_BIN_OFFLINE`)才略過並輸出原因 | `test/unit-pwInstall.test.mjs`,`test/unit-pwWiring.test.mjs`(R07-6) |
 | R09 | 預設 `npm test` 0 次有頭啟動、0 次安裝版瀏覽器啟動、0 次實體滑鼠鍵盤輸入、0 次外連;需有頭真 Chrome 與實體輸入之測試只在 `WMOUSEKEY_REAL_CHROME=1` 時執行 | `test/unit-pwOnly.test.mjs`(R07-3,3b,4),`test/unit-pwWiring.test.mjs`(R07-7~9) |
+| R10 | 數值與布林之 opt 與腳本數值:經 wsemi `getOptReader`／`iseint`／`isenum` 檢測,**使用轉換後之值**;**決定實體輸入之是否、次數、位置、內容之參數與寫入目標:給了而無效即拒絕**,其餘給了而非該種類取預設,布林不轉換 | `test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs`,`test/unit-keySyntax.test.mjs` |
+| R11 | 測試要建目錄連結(junction／符號連結)者,經 `test/tools/dirLink.mjs`:Windows 沙箱之掛載資料夾內不能建,改於可建之位置;皆不能建即略過並寫明原因,不得靜默通過 | `test/unit-inputGuard.test.mjs`(`ckPic` 建 `fdTmp`) |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)
@@ -161,12 +163,68 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 
 **變異證明**(2026-12-04,13 項皆被抓到):略過閘不略過、`launchBrowser` 無閘、任何非空值即啟用、headless 入口帶 channel／改有頭、兩處實機檔漏閘、閘不在第一行、取得吞錯、`ckPic` 之中心/`withClick`/區域偏移/門檻四項.
 
+## R10 opt 與腳本數值之檢測與轉換(2026-12-04,排程第 896 項)
+
+**規格(唯一真理源)**:主控跨套件規格 dspec〈輸入參數之檢測機制〉(K3 給了而無效視為未給、K4 檢測之值即使用之值、K5 布林與數字不互轉、V4 opt 須為一般物件且只讀自有屬性、V17 檢測先於副作用、寫入目標路徑 opt 拒絕).本節只摘要.
+**why**:原寫法以 `get(opt,k)`＋`ispint`／`isint` 判型而原值交用:`dx: '5'` 使 `r.cx + x + dx` 變字串串接而點到錯誤座標(160 → "1605"),`threshold: null` 當 0 使任何畫面通過而點擊,`withDrag: 'false'` 當真而拖曳,`numMax`／`repeat: Infinity` 形成無限輪詢與無限點擊.
+**規則**:
+1. opt 經 `getOptReader(tag, opt)` 讀:整數用 `rd.int(key, def, spec, desc)`;實數用 `isenum` 判定後 `Number(v)`(`ckPic` 之 `rdNum`;`waitPics` 之 `timeDelay` 另限 `use:'timer'`,保留小數);布林只收 true／false;不再以 `get(opt, …)`＋自寫判型.
+2. **拒絕類(dspec §11 K3 例外)**:判準＝該值直接決定不可收回之實體滑鼠鍵盤輸入之**是否、幾次、落在何處、送出什麼**,或寫入何處(改用預設會使實體輸入靜默錯置).給了而無效即拒絕(不取預設),且先於任何截圖、寫檔、滑鼠鍵盤動作;選填者之未給／`null`／`undefined` 取預設.現有:`ckPic` 之 `withClick`、`withDrag`、`threshold`(是否)、`x`、`y`、`width`、`height`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`(位置)、`fdTmp`(寫入目標);`waitPics` 之 `numMax`;腳本 `repeat`;`mouseClick` 之 `count`、`mouseScroll` 之 `amount`;`sendChar`／`sendString`／`sendCombo` 之內容(必須參數:字串或有限數字,其餘含 `undefined`、`null` 拒絕).opt 用 `rd.strict`／`rd.strictInt`(故其 opt 非一般物件亦拒);位置參數與腳本值判定後拋固定訊息.時間(`delay`、`timeDelay`)不屬此類.
+3. 全部 opt 讀取與檢測先於任何截圖、寫檔、滑鼠動作;腳本全部物件之 `repeat` 檢測完才開始點擊.
+4. 腳本(`runScp`)之數值非 opt:`repeat`、步驟 `x`／`y` 以 `iseint`,兩種 `delay` 以 `iseint(…,{use:'timer'})`,通過者一律 `cint` 轉值後使用;`x`／`y` 為必須值,無效拋錯.
+5. OpenCV 線寬上限 32767(超過 `rectangle`／`circle` 拋非 Error 值),`drawBorderWidth` 限 1~32767;`drawCircleRadius` 限正 int32.
+6. **薄包裝 `ensureBins`**:opt 非一般物件(`isPlainObj` 否;含 `0`、`''`、`false`)於本層 reject(`code:'E_ARG'`),不原樣交下層——`fsEnsureBins` 以展開併入預設、不檢物件種類,只在缺 `pkgRoot` 時才拒,自帶 `pkgRoot` 之類別實例會改用呼叫端之套件根(實測).
+7. **`mousekey.init`／`screen.init`**:函數鍵只讀一次(檢測之值即儲存之值);讀取範圍刻意不收窄(繼承屬性、類別實例照舊採用)——改走 `getOptReader` 會使類別實例上之替身被忽略而改用真實滑鼠鍵盤.
+8. **`ckPic` 建 `fdTmp`**:跟進目錄連結後非資料夾才建,建立結果經 `chkFsResult`,失敗即中止於截圖之前.`fsIsFolder`／`fsCreateFolder` 只認資料夾本身(指向資料夾之連結回失敗而實際可寫),故不能只看其結果.
+**站點全集**(盤點指令:Grep `opt\b|get\(|getOptReader|rd\.|isint|ispint|isp0int|isenum|iseint|isbol` path=`src`):
+
+| 站點 | 鍵／值 | 判定 |
+| --- | --- | --- |
+| `ckPic` | `withClick`,`withDrag`(布林),`threshold`(有效數字),`fdTmp`(寫入目標) | 已套:拒絕類 |
+| `ckPic` | `x`,`y`(非負整數),`width`,`height`(正整數),`dx`,`dy`,`dx1`,`dy1`,`dx2`,`dy2`(有效數字) | 已套:拒絕類(位置) |
+| `ckPic` | `modeCompare`(列舉),`fdTar`(字串) | 已套:無效取預設.二者間接影響落點(比對方式、目標圖),**是否改為拒絕待裁示**(state) |
+| `waitPics` | `numMax`(非負安全整數;**不用** `use:'count'`——4294967295 以上之合法值會被改成預設) | 已套:拒絕類 |
+| `waitPics` | `timeDelay`(timer,可小數) | 已套:無效取預設(時間) |
+| `ckPics` | 整份 opt 轉傳 `ckPic`;固定停頓 1500ms 非 opt | 刻意不套(轉傳) |
+| `compare.calcSimilarity*`,`screenAndDrawCircle` | `useToGray`(布林),`drawBorderWidth`(1~32767),`drawCircleRadius`(正 int32),`drawBorderColor`(字串) | 已套 |
+| `runScp` 之腳本資料 | `repeat`(拒絕類),步驟 `x`,`y`(必須值,無效拋錯),步驟與重複之 `delay`(無效取 0) | 已套(規則 2、4);`opt` 僅 `onTrace`(函數,`getTrace`) |
+| `mousekey.init`,`screen.init` | `moukey`,`screenshot`(函數) | 已套 `isfun`、只讀一次(規則 7) |
+| `ensureBins` | 整份 opt 轉傳 wsemi `fsEnsureBins` | 已套:非一般物件拒收(規則 6) |
+| 帶預設值之位置參數 `mouseClick` 之 `count`、`mouseScroll` 之 `amount`(dspec K2 視同 opt 鍵) | 非負整數 | 已套:拒絕類 |
+| `mouseClick`／`mouseDrag` 之 `button`、`mouseScroll` 之 `direction` | 列舉 | 已套(原即拒絕未知值) |
+| `sendChar`,`sendString`,`sendCombo` 之內容(必須之位置參數) | 字串或有限數字 | 已套:拒絕類(內容) |
+| `mouse*` 之座標位置參數 `x`,`y`,`x1`~`y2` | 非鍵(必須之位置參數) | **未套,待裁示**:原值字串化交 AutoHotkey;空字串等可能被 AutoHotkey 當成未給而於目前游標處動作(未實跑驗證,見 state) |
+| `compare` 之 `scale`,`px`,`py`,`screen*` 之區域 | 非鍵 | 刻意不套(不送出實體輸入):`screen*` 由 sharp 拒收非整數,`scale` 由乘法隱式轉換(回傳之 `scale` 保留原型別) |
+| `getSettings`,`action` | 無 opt | — |
+
+**自寫寫法改用 wsemi(A 類,盤查 M1~M8)**:M1 `isfun`(`mousekey`,`screen`),M2 `isestr`、M3 `sep(input,'+')`(`keySyntax`),M4 `fsDeleteFile`(`screen` 暫存圖),M5~M6 上表,M7 `iseint`(`runScp`),M8 `chkFsResult`(`recScp`,寫檔失敗 `process.exit(1)`).
+語意差異:M1、M2 無;M3 與原 `split/trim/filter` 以 30 萬條隨機字串(含各種空白)對拍輸出全同;M4 `unlinkSync` 會刪除任何非資料夾之項目(含連結),`fsDeleteFile` 只刪一般檔案(暫存圖由截圖 exe 建立為一般檔案;若為連結則留下),失敗改回結果物件(仍忽略);M5 opt 只讀自有屬性、非一般物件視為未給;M7 `Infinity`、`'0x10'`、非安全整數不再接受;M8 寫檔失敗由離開碼 0 改為 1.
+**不改用(D)**:M9 `recScp` 之 `spawn` → wsemi `execCliSession`——對 AutoHotkey 視窗(`execCliSession` 固定 `windowsHide`)之影響須實跑程式驗證,本輪不啟動桌面程式,故不改(盤查 U5);`getSettings` 讀 JSON5(`fsReadJson` 只解嚴格 JSON);`waitPics` 輪詢(`waitFun` 之失敗通道與事件不同);`compare` 之 `instanceof Promise`(偵測第三方模組).
+**測試**:`unit-optValues`(不需桌面、瀏覽器與桌面程式;數值與布林之輸入矩陣、數字字串、`Infinity`／`'false'`、寫入目標拒絕、`runScp` 腳本數值、`recScp` 寫檔失敗以子行程斷言離開碼;`recScp` 之錄製行程以替身 `test/tools/stubRec.mjs` 取代);`unit-keySyntax`(分割與拒收訊息).
+`unit-inputGuard`(`count`／`amount` 與 `send*` 內容之輸入矩陣、`init` 只讀一次,於子行程 `test/tools/inputChild.mjs` 以假替身驗,子行程攔下 `execFile`／`spawn` 故不會落到真實 AutoHotkey;`ensureBins` 拒收;`ckPic` 建夾失敗與目錄連結).
+**變異**(2026-12-04,80 項,鏡像根上改一處,全數擊殺):數值不轉型、改回原值、範圍放寬或收窄、預設值、門檻改含等號、拒絕類改回取預設、檢測改在點擊中途、`init` 讀兩次或收窄讀取範圍、`ensureBins` 不拒或原樣轉交、建夾不檢結果或不跟連結或先截圖、送出內容改回字串化或放寬／收窄、`recScp` 不檢結果、`keySyntax` 退回原寫法等.「只有 `threshold` 不經 `Number()`」為等價(比較運算子本即轉數值);現 `threshold` 與偏移量共用同一轉換,該變異由偏移量之案擊殺.
+**寫測試之限制**:`opencv-js` 之值物件轉換以 `for-in` 走訪,污染 `Object.prototype` 之案(驗「只讀自有屬性」)須先以替身取代 `compare.calcSimilarityAndDraw`;應被拒之路徑輸入須以夾具內之暫存夾為工作目錄執行.
+
+## R11 測試之目錄連結夾具(2026-12-04,mk896d)
+
+**why**:發布前之全套於 Windows 沙箱內以快照執行(工作夾為自主機掛載之資料夾),於其內 `fs.symlinkSync(…, 'junction')` 回 `EPERM`;只在主機驗過之測試到發布時才紅.沙箱自身之磁碟(系統暫存夾)可建.
+**規則**:
+1. 測試要建目錄連結者一律經 `test/tools/dirLink.mjs` 之 `openDirLinks(首選夾)`:首選夾(`test/_tmp/<案名>/`)實際建一個探測連結;不能建即改用系統暫存夾下 `mkdtemp` 建之夾(用畢清除).連結與其目標都建在回傳之 `dir`.
+2. 兩處皆不能建(`ok` 為 `false`)時:不需連結之斷言照跑,其後 `this.skip()`,原因寫入案名與紀錄.不得靜默通過、不得以替身假造連結.
+3. 夾具須自驗前提(是連結;指向資料夾,或目標不在),使換了位置仍能證明原性質.
+4. 清理呼叫 `close()`(逐一拆除連結並回驗,不跟進目標),之後才遞迴刪除所在之夾.
+**盤點指令**(可重跑):`git grep -n --untracked -E "symlinkSync|symlink\(|junction" -- test ":!test/tools/dirLink.mjs"`(應無命中).站點全集:`unit-inputGuard` 之 `ckPic` 建 `fdTmp` 兩案.
+**驗證**(手動):主機直接跑(走首選夾);沙箱 `sbx-run … --cmd "npx mocha test/unit-inputGuard.test.mjs --timeout 180000"`(紀錄須見 `[dir-link] 首選夾不能建目錄連結` 而兩案通過).
+
 ## 改動範圍 → 測試檔對照(規範:依輪次只跑受影響者)
 
 | 改動 | 測試檔 |
 | --- | --- |
 | `src/ensureBins.mjs`,`bin/manifest.json`,`bin/*`,`toolg/genBinManifest.mjs` | `api-ensureBins`,`unit-binManifest`,`unit-npmPack` |
 | `.npmignore`,`.gitignore`,`.gitattributes`,`package.json`,新增/搬移套件根檔案 | `unit-binManifest`,`unit-npmPack` |
+| `src/ckPic.mjs`,`src/waitPics.mjs`,`src/runScp.mjs`,`src/compare.mjs`,`src/recScp.mjs` 之 opt／數值處理 | `unit-optValues`(R10,不需桌面,`--lock`);`src/keySyntax.mjs` 另跑 `unit-keySyntax` |
+| `src/mousekey.mjs`,`src/screen.mjs` 之 `init`／`count`／`amount`／送出內容,`src/ensureBins.mjs`,`src/ckPic.mjs` 之建夾 | `unit-inputGuard`(R10,不需桌面,`--lock`)＋`api-ensureBins` |
+| `test/tools/dirLink.mjs` | `unit-inputGuard`(R11;主機＋沙箱各一次) |
 | `src/mousekey.mjs`,`src/screen.mjs`,`src/recScp.mjs`,`src/WMousekey.mjs` | 上列 + `unit-screen`(截圖,無視窗)+ `unit-keySyntax`;`unit-mousekey`,`unit-runScp`,`unit-ckPic`(實機段),`unit-waitPics`需可見Chrome與真實滑鼠,預設略過(R09),只在 `WMOUSEKEY_REAL_CHROME=1` 時跑,本機有人使用時不開;跑時須工作階段未鎖定、未中斷且使用者未在操作該畫面,視窗縮小可(須使用者端已設登錄),且測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)(見〈需真實桌面之測試之前置〉),一律`--lock-exclusive` |
 | `src/waitPics.mjs`,`src/runScp.mjs`,`src/ckPic.mjs` | `unit-waitPicsTrace`,`unit-runScpTrace`,`unit-ckPic`(替身段)(不需桌面,`--lock`) + 4個桌面測試檔之實機案(`WMOUSEKEY_REAL_CHROME=1`,`--lock-exclusive`) |
 | `test/tools/helper.mjs`,`test/tools/traceRecorder.mjs` | 4個桌面測試檔 + `unit-waitPicsTrace`,`unit-runScpTrace` + `unit-compare`(經 `launchHeadlessBrowser`)+ `unit-pwOnly`,`unit-pwWiring`,`unit-pwInstall` |

@@ -4,6 +4,8 @@ import path from 'path'
 import sharp from 'sharp'
 import screenshot from 'screenshot-desktop'
 import execProcess from 'wsemi/src/execProcess.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
+import fsDeleteFile from 'wsemi/src/fsDeleteFile.mjs'
 import ensureBins from './ensureBins.mjs'
 
 
@@ -20,8 +22,9 @@ let _shotSeq = 0
  * @param {Function} opt.screenshot - async () => Buffer(png), 回傳整個畫面的PNG Buffer
  */
 function init(opt = {}) {
-    if (typeof opt.screenshot === 'function') {
-        _externalScreenshot = opt.screenshot
+    let fn = opt.screenshot //只讀一次: 檢測之值即儲存之值
+    if (isfun(fn)) {
+        _externalScreenshot = fn
         _initialized = true
     }
 }
@@ -44,14 +47,9 @@ async function getScreenWin32() {
     //以完整路徑直接執行exe, 截全螢幕存成png (execProcess的windowsHide已內建, 避免閃出console視窗)
     await execProcess(fpExe, [fpOut], { mode: 'execFile' })
 
-    //read & cleanup
+    //read & cleanup, 刪除失敗(回結果物件, 不拋錯)不影響取得之圖
     let img = fs.readFileSync(fpOut)
-    try {
-        fs.unlinkSync(fpOut)
-    }
-    catch (err) {
-        //ignore
-    }
+    fsDeleteFile(fpOut)
 
     return img
 }

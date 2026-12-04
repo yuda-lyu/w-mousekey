@@ -4,6 +4,7 @@ import split from 'lodash-es/split.js'
 import size from 'lodash-es/size.js'
 import cint from 'wsemi/src/cint.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
+import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import ensureBins from './ensureBins.mjs'
 
 
@@ -57,8 +58,14 @@ let recScp = async (fp) => {
         //kill
         child.kill()
 
-        //fsWriteJson
-        fsWriteJson(fp, { steps }, { useFormat: true })
+        //fsWriteJson, 寫檔失敗以非0離開
+        try {
+            chkFsResult(fsWriteJson(fp, { steps }, { useFormat: true }), 'recScp: failed to write the script file')
+        }
+        catch (err) {
+            console.error(err.code ? `${err.message} (${err.code})` : err.message)
+            process.exit(1)
+        }
 
         //exit
         process.exit(0)

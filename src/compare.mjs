@@ -1,12 +1,15 @@
 import fs from 'fs'
 import sharp from 'sharp'
 import cvModule from '@techstark/opencv-js'
-import get from 'lodash-es/get.js'
 import isbol from 'wsemi/src/isbol.mjs'
-import ispint from 'wsemi/src/ispint.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import oc from 'wsemi/src/color.mjs'
 import sc from './screen.mjs'
+
+
+//OpenCV之線寬上限(MAX_THICKNESS), 超過時rectangle、circle拋例外
+let THICKNESS_MAX = 32767
 
 
 async function getCv() {
@@ -66,10 +69,8 @@ async function calcSimilarityCore(imgTar, imgScreen, scale, opt = {}) {
     let { cv } = await getCv()
 
     //useToGray
-    let useToGray = get(opt, 'useToGray')
-    if (!isbol(useToGray)) {
-        useToGray = false
-    }
+    let rd = getOptReader('w-mousekey compare', opt)
+    let useToGray = rd('useToGray', false, isbol, 'a boolean', 'false')
 
     //resize
     let imgTarResize = new cv.Mat()
@@ -170,21 +171,18 @@ async function calcSimilarity(fpTar, fpScreen, scale, opt = {}) {
 
 }
 
+//calcSimilarityAndDraw之opt(給了而非其種類者取預設): useToGray布林(預設false); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor顏色字串(預設'#f00')
 async function calcSimilarityAndDraw(fpTar, fpScreen, scale, fp, opt = {}) {
     let { cv } = await getCv()
 
+    let rd = getOptReader('w-mousekey calcSimilarityAndDraw', opt)
+
     //drawBorderWidth
-    let drawBorderWidth = get(opt, 'drawBorderWidth')
-    if (!ispint(drawBorderWidth)) {
-        drawBorderWidth = 2
-    }
+    let drawBorderWidth = rd.int('drawBorderWidth', 2, { min: 1, max: THICKNESS_MAX }, `an integer from 1 to ${THICKNESS_MAX}`)
     // console.log('drawBorderWidth',drawBorderWidth)
 
     //drawBorderColor
-    let drawBorderColor = get(opt, 'drawBorderColor')
-    if (!isestr(drawBorderColor)) {
-        drawBorderColor = '#f00'
-    }
+    let drawBorderColor = rd('drawBorderColor', '#f00', isestr, 'a non-empty string', `'#f00'`)
     drawBorderColor = oc.toRgb(drawBorderColor)
     // console.log('drawBorderColor',drawBorderColor)
 
@@ -233,26 +231,20 @@ async function calcSimilarityAndDraw(fpTar, fpScreen, scale, fp, opt = {}) {
 
 }
 
+//screenAndDrawCircle之opt(給了而非其種類者取預設): drawCircleRadius正整數(int32, 收數字字串, 預設5); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor顏色字串(預設'#f00')
 async function screenAndDrawCircle(x, y, width, height, px, py, fp, opt = {}) {
     let { cv } = await getCv()
 
+    let rd = getOptReader('w-mousekey screenAndDrawCircle', opt)
+
     //drawCircleRadius
-    let drawCircleRadius = get(opt, 'drawCircleRadius')
-    if (!ispint(drawCircleRadius)) {
-        drawCircleRadius = 5
-    }
+    let drawCircleRadius = rd.int('drawCircleRadius', 5, { use: 'int32', min: 1 }, 'a positive int32 integer')
 
     //drawBorderWidth
-    let drawBorderWidth = get(opt, 'drawBorderWidth')
-    if (!ispint(drawBorderWidth)) {
-        drawBorderWidth = 2
-    }
+    let drawBorderWidth = rd.int('drawBorderWidth', 2, { min: 1, max: THICKNESS_MAX }, `an integer from 1 to ${THICKNESS_MAX}`)
 
     //drawBorderColor
-    let drawBorderColor = get(opt, 'drawBorderColor')
-    if (!isestr(drawBorderColor)) {
-        drawBorderColor = '#f00'
-    }
+    let drawBorderColor = rd('drawBorderColor', '#f00', isestr, 'a non-empty string', `'#f00'`)
     drawBorderColor = oc.toRgb(drawBorderColor)
     // console.log('drawBorderColor',drawBorderColor)
 
