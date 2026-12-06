@@ -1,12 +1,12 @@
 {
   "name": "w-mousekey",
-  "version": "1.0.103",
+  "version": "1.0.104",
   "main": "dist/w-mousekey.umd.js",
   "dependencies": {
     "@techstark/opencv-js": "^4.12.0-release.1",
     "json5": "^2.2.3",
     "screenshot-desktop": "^1.15.8",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "wsemi": "^1.9.104"
   },
   "devDependencies": {
