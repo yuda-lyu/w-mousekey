@@ -8,8 +8,30 @@ An operator for mouse and keyboard in nodejs.
 [![npm download](https://img.shields.io/npm/dm/w-mousekey.svg)](https://npmjs.org/package/w-mousekey) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-mousekey.svg)](https://www.jsdelivr.com/package/npm/w-mousekey)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-mousekey/WMousekey.html).
+## 定位
+Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
+
+## 何時用 / 不適用
+- 適用:Windows 桌面自動化:點擊、拖曳、捲動滑鼠與送出文字、組合鍵
+- 適用:截取螢幕並以圖像比對找出目標位置後點擊(`ckPic`、`waitPics`)
+- 適用:錄製滑鼠左鍵點擊為腳本後重播(`recScp`、`runScp`)
+- 不適用:由外部程式或 AI agent 以 HTTP 操控主機,請用 `w-screenctl`
+- 不適用:網頁 DOM 層級之操作(請用 Playwright;瀏覽器啟動可用 `w-playwright`)
+- 不適用:錄製鍵盤、滑鼠右鍵或拖曳(錄製只偵測左鍵點擊)
+
+## API 一覽
+<!-- wpt:api:start files=mousekey.mjs,screen.mjs,compare.mjs,ckPic.mjs,ckPics.mjs,waitPics.mjs,runScp.mjs,recScp.mjs,keySyntax.mjs,ensureBins.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| mousekey.init | opt, opt.moukey |  |
+| screen.init | opt, opt.screenshot |  |
+| ckPic | name, [opt], [opt.fdTar], [opt.fdTmp], [opt.modeCompare], [opt.x], [opt.y], [opt.width], [opt.height], [opt.threshold], [opt.withClick], [opt.withDrag], [opt.dx] | 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳 |
+| waitPics | names, [opt], [opt.numMax], [opt.timeDelay], [opt.onTrace] | 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束 |
+| runScp | inputFile, [opt], [opt.onTrace] | 讀取腳本檔並依序執行滑鼠點擊步驟 |
+| ensureBins | [opt] | 取得本套件之外部執行檔(AutoHotkey64.exe、z*.ahk腳本、screenCapture_*.exe): 首次使用時下載(或自鏡像取得)並以bin/manifest.json之SHA-256與大小校驗, 之後自快取取得(亦校驗) |
+
+<!-- wpt:api:end -->
 
 ## Core
 > `w-mousekey` is basing on `@techstark/opencv-js` (WASM), `sharp`, `screenshot-desktop` and `AutoHotkey`.
@@ -47,6 +69,30 @@ console.log(r) // { similarity, x, y, width, height, scale }
 // ckPic - find image on screen and click
 let found = await ckPic('target', { threshold: 0.9 })
 console.log(found) // true or false
+```
+
+## 用法
+下例以 `mousekey.init` 注入替身,只印出將執行之動作,不移動滑鼠、不按鍵;移除該段 `init` 即為實際操作(僅 Windows,首次使用會下載 AutoHotkey,見〈外部執行檔〉)。
+
+```alias
+import WMousekey from 'w-mousekey'
+
+let { mousekey, keySyntax } = WMousekey
+
+//注入替身: 只印出將執行之動作; 移除此段即為實際操作
+mousekey.init({
+    moukey: async (action, args) => console.log(action, args),
+})
+
+await mousekey.mouseClick(100, 200)
+// => click [ 100, 200, 'left', 1 ]
+await mousekey.sendString('Hello World!')
+// => sendString [ 'Hello World!' ]
+await mousekey.sendCombo('ctrl+v')
+// => sendCombo [ 'ctrl+v' ]
+
+console.log(keySyntax.xdotoolToAhk('ctrl+shift+t'))
+// => ^+t
 ```
 
 ## 觀察回調 `opt.onTrace`
@@ -188,3 +234,6 @@ catch (err) {
 - 在本 repo 內開發時不再直接使用 repo 內檔案(原 `_autoHotkey/`、`_screenCapture/` 已移除,執行檔改在 `bin/`),同樣經清單校驗後自快取取得;不想連網時以 `W_BIN_MIRROR` 指向含 `bin/` 實檔之鏡像.修改 `bin/` 內檔案後須依規格重新產生清單(`node toolg/genBinManifest.mjs --commit <含新檔之提交>`).
 - 原錯誤碼 `E_NOT_READY`、`E_OVERRIDE`、`E_BAD_FILE`、`E_NO_FETCH` 不再出現,改為上述 `fsEnsureBins` 之錯誤碼.
 - 公開入口 `mousekey`、`screen`、`recScp`、`runScp` 等之函數簽名不變.
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-mousekey/WMousekey.html).

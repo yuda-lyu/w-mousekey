@@ -1,17 +1,18 @@
 {
   "name": "w-mousekey",
-  "version": "1.0.105",
+  "version": "1.0.106",
+  "description": "Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具",
   "main": "dist/w-mousekey.umd.js",
   "dependencies": {
     "@techstark/opencv-js": "^4.12.0-release.1",
     "json5": "^2.2.3",
     "screenshot-desktop": "^1.15.8",
     "sharp": "^0.35.6",
-    "wsemi": "^1.9.106"
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.36",
-    "w-playwright": "^1.0.11"
+    "w-package-tools": "^1.1.37",
+    "w-playwright": "^1.0.12"
   },
   "scripts": {
     "test": "mocha --no-parallel \"test/*.test.mjs\" --timeout 180000",
@@ -28,7 +29,13 @@
     "detect",
     "mouse",
     "keyboard",
-    "node"
+    "node",
+    "autohotkey",
+    "screenshot",
+    "template-matching",
+    "rpa",
+    "滑鼠鍵盤自動化",
+    "影像比對"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"
