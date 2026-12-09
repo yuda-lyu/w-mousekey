@@ -1,6 +1,6 @@
 {
   "name": "w-mousekey",
-  "version": "1.0.110",
+  "version": "1.0.111",
   "description": "Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具",
   "main": "dist/w-mousekey.umd.js",
   "dependencies": {
@@ -8,7 +8,7 @@
     "json5": "^2.2.3",
     "screenshot-desktop": "^1.15.8",
     "sharp": "^0.35.6",
-    "wsemi": "^1.9.111"
+    "wsemi": "^1.9.112"
   },
   "devDependencies": {
     "w-package-tools": "^1.1.40",
