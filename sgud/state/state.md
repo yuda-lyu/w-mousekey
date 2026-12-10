@@ -2,21 +2,22 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.45(本輪未動,新版由使用者發布).
+最近更新:2026-12-11(mk906:`mouse*` 座標無效即拒絕、`ckPic` 之 `fdTar`／`modeCompare` 給了而無效即拒絕、測試清理之刪除一律帶重試〔規則 R12〕,見下〈opt 與腳本數值之檢測〉;`version` 未動);2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.111(mk906 未動,新版由使用者發布).
 
 ## opt 與腳本數值之檢測(規則R10,mk896,排程第 896 項,2026-12-04;`version` 未動)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| `ckPic` | opt 經 `getOptReader`,數值使用轉換後之值;`withClick`、`withDrag`、`threshold`、`x`、`y`、`width`、`height`、`dx` 系、`fdTmp` 給了而無效即拒絕(opt 非一般物件亦拒),`fdTar`、`modeCompare` 無效取預設;`fdTmp` 建立失敗於截圖前拒絕(指向資料夾之目錄連結照舊可用) | R10 | `unit-optValues`,`unit-inputGuard` |
+| `ckPic` | opt 經 `getOptReader`,數值使用轉換後之值;`withClick`、`withDrag`、`threshold`、`x`、`y`、`width`、`height`、`dx` 系、`fdTmp`、`fdTar`(非空字串)、`modeCompare`(只收 `'gray'`、`'color'`)給了而無效即拒絕(opt 非一般物件亦拒;未給／`null` 取預設;2026-12-11 起全部鍵皆拒絕類,`opt.debug` 對 `ckPic` 不再有警告);`fdTar` 資料夾不存在之檢查照舊;`fdTmp` 建立失敗於截圖前拒絕(指向資料夾之目錄連結照舊可用);`waitPics`／`ckPics` 轉傳之無效鍵於第 1 輪首次 `ckPic`、任何截圖之前拒絕 | R10 | `unit-optValues`,`unit-inputGuard` |
 | `waitPics` | `numMax`(非負安全整數,無效即拒絕)、`timeDelay`(0~2147483647,可小數,無效取預設) | R10 | `unit-optValues`,`unit-waitPicsTrace` |
-| `mousekey` | `count`、`amount` 無效即拒絕(未給／`null` 取預設);`sendChar`／`sendString`／`sendCombo` 只送字串與有限數字,其餘拒絕;`init` 函數鍵只讀一次、讀取範圍不變 | R10 | `unit-inputGuard`,`api-ensureBins` |
+| `mousekey` | `count`、`amount` 無效即拒絕(未給／`null` 取預設);`mouseClick`／`mouseDblClick`／`mouseDrag`／`mouseScroll` 之座標須為有效數字(wsemi `isenum`;數字字串、小數、負數可,以 `Number()` 後之值送出;其餘含 `''`、`undefined`、`null`、`NaN`、`±Infinity`、布林、BigInt 拒絕,先於 `count`、`button` 檢測,訊息 `invalid <名>: must be a valid number` 不含給定值);`sendChar`／`sendString`／`sendCombo` 只送字串與有限數字,其餘拒絕;`init` 函數鍵只讀一次、讀取範圍不變;7 個函數補 JSDoc | R10 | `unit-inputGuard`,`api-ensureBins` |
 | `screen.init`、`ensureBins` | `init` 只讀一次;`ensureBins` 之 opt 非一般物件拒收(`E_ARG`) | R10 | `unit-inputGuard`,`api-ensureBins` |
 | `compare` | `useToGray`、`drawBorderWidth`(1~32767)、`drawCircleRadius`(正 int32)、`drawBorderColor` | R10 | `unit-optValues` |
 | `runScp` | 腳本 `repeat`／`x`／`y`／`delay` 經 `iseint` 後轉值;`repeat` 給了而無效即拒絕(全部腳本物件檢測完才點擊);`Infinity` 不代表無限(負整數仍是) | R10 | `unit-optValues`,`unit-runScpTrace` |
 | `recScp` | 寫腳本檔失敗離開碼 1 | R10 | `unit-optValues`(子行程) |
 | `mousekey`,`screen`,`keySyntax` | `isfun`、`fsDeleteFile`、`isestr`、`sep` | R10 | `unit-keySyntax`,`api-ensureBins`(screen) |
-| 文件 | README〈Breaking changes〉增〈決定實體輸入與寫入目標之參數:給了而無效即拒絕〉與〈其他數值與布林之檢測與轉換〉 | — | — |
+| 文件 | README〈Breaking changes〉增〈決定實體輸入與寫入目標之參數:給了而無效即拒絕〉與〈其他數值與布林之檢測與轉換〉;2026-12-11 補座標、`fdTar`、`modeCompare` 列與 API 表(由 JSDoc 產生) | — | — |
+| 測試清理 | 測試與 `test/tools/` 之刪除一律經 `test/tools/rmTree.mjs`(遞迴、`maxRetries` 10、`retryDelay` 300),40 處;R06 之 wsemi 統一版與只刪空夾者刻意不套 | R12 | 盤點指令(rulebook R12);全套 |
 
 **目錄連結夾具(規則R11,mk896d,2026-12-04;只改測試與其工具,`src/`、`version` 未動)**:`unit-inputGuard` 之 `ckPic` 建 `fdTmp` 兩案經 `test/tools/dirLink.mjs` 建連結.主機走 `test/_tmp/inputGuard/`;Windows 沙箱掛載夾內不能建(`EPERM`),改走沙箱之系統暫存夾,兩案通過.驗證(依賴 `wsemi` 1.9.101):主機全套 170 passing／12 pending／0 failing(連跑 5 次同數;含 AHK `ExitApp` 實跑案);沙箱只跑 `unit-inputGuard` 14 passing／0 pending／0 failing.沙箱全套未於本輪重跑(前一次 22:02 為 168／12／2,2 失敗即此兩案).
 
@@ -83,6 +84,13 @@
 
 ## 驗證紀錄
 
+- 2026-12-11(mk906;規則 R10、R12;`version` 未動;主機,非沙箱):
+  - 全套(`npx mocha --no-parallel "test/*.test.mjs"`):改前 170 passing／12 pending／0 failing;改後兩次皆 184 passing／12 pending／0 failing,12 pending 之名單與改前相同(實機段,R09).
+  - 修前紅:HEAD 鏡像根配本輪測試,`unit-inputGuard`＋`api-ensureBins`＋`unit-optValues` 75 passing／12 failing(紅者皆為本輪之變更案,正向對照皆綠);修後 87 passing.
+  - 變異(主控 mutcheck,改動行,`--test-files` 為上列三檔):61 項殺 59,存活 2 項為 `modeCompare` 預設值改 `undefined`／`''`,等價(`rd.strict` 只在未給時回傳預設且不驗預設;`modeCompare` 只用於 `=== 'color'`).
+  - eslint 0 問題;README API 表與 `w-package-tools` 之 `modifyReadme` 產出逐位相同.
+  - 外審(唯讀,審查副本):7 項核對皆無發現;另 2 條皆屬本檔之文字(`version` 舊值、dist 一致之舊敘述),已更正;程式與測試未因外審而改.
+
 - 2026-12-04(mk859,排程第 859 項,規則 R09;只改測試與文件,`version` 未動;主機,非沙箱):
   - `npm test`:117 passing／12 pending／0 failing(12 pending = `unit-mousekey` 8、`unit-ckPic` 實機段 2、`unit-runScp` 1、`unit-waitPics` 1,各印 `[real-chrome] 略過…`).
   - `launchGuard` 包住全套(npm 快取指空夾):瀏覽器啟動只有 headless shell 2 次,`block-*`/`browser-net` 皆 0.改前同法:安裝版有頭 Chrome 啟動嘗試 5 次、測試起之 `npm pack` 連 registry 1 次.
@@ -108,12 +116,10 @@
 
 ## 已知缺口與待辦
 
-- (2026-12-04,mk896c,待裁示)`mouseClick`／`mouseDblClick`／`mouseDrag`／`mouseScroll` 之座標位置參數未檢測,原值字串化交 AutoHotkey:空字串、`null` 以外之非數字多半由 AutoHotkey 報錯,但**空字串可能被當成未給而於目前游標處點擊**(依 AutoHotkey `Click` 之參數規則推定,未實跑驗證——實跑會送出實體點擊).
-- (同上,待裁示)`ckPic` 之 `modeCompare`(拼錯即靜默改用灰階,可能點到同形異色之目標)、`fdTar`(非字串、空字串改用 `./pic`,可能以另一批範本比對)仍為無效取預設.
-- (低,既有)`runScp` 步驟 `x`／`y` 之錯誤訊息回顯值;`ckPic` 之 `fdTar` 不存在訊息帶路徑.
+- (低,既有)錯誤訊息回顯給定值(dspec K9):`runScp` 步驟 `x`／`y`;`mouseClick`／`mouseDrag` 之 `button`、`mouseScroll` 之 `direction`;`ckPic` 之 `fdTar` 不存在訊息帶路徑.
 - M9(`recScp` 之 `spawn` 改 `execCliSession`)未做:須實跑 AutoHotkey 驗證(R10).
 
-- `dist/w-mousekey.umd.js`(含`.map`)與`src/`一致:2026-12-04 以`node toolg/gDistRollup.mjs`重建,與現行檔逐位相同,不含舊下載邏輯.
+- `dist/w-mousekey.umd.js`(含`.map`)由發布流程以`node toolg/gDistRollup.mjs`產製:現存者為 1.0.111 發布時之建置,**不含 mk906 之改動**(座標檢測、`fdTar`／`modeCompare` 無效即拒絕;dist 內無 `must be a valid number`),以 `main` 引用者於下次發布前仍為舊行為;發布時重建即一致,不另列待辦.
 - `docs/`(JSDoc靜態站)未重新產製,仍是舊內容,屬`npm run deploy`之發布流程.
 - 需可見Chrome與真實滑鼠之測試(`unit-mousekey`,`unit-ckPic`,`unit-runScp`,`unit-waitPics`)已於2026-10-30在真實桌面實跑(全套91 passing);跑時須自開始前200秒起至結束無人操作遠端桌面(Windows前景鎖;見規則帳本).
 - 4個桌面測試檔之`after`以`restoreBin()`還原`process.env.W_BIN_*`並刪`test/_tmp/<tag>`:該hook若逾時(滿載時`browser.close()`過慢),`restoreBin`會在其後遲到執行,把環境變數改回前一檔之舊值,下一檔的`ensureBins`即找不到截圖exe(舊版快照8壓力行程第2次執行實見該錯誤,訊息所指快取路徑為`_tmp/mousekey/`;「遲到之`restoreBin`改回環境變數」為由此推得之機制,未另行重現);新測試以`this.timeout(120000)`緩解,未改`binEnv.mjs`之還原方式.

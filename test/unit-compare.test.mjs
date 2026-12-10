@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import cp from '../src/compare.mjs'
 import { testDir, launchHeadlessBrowser } from './tools/helper.mjs'
 import { PW_INSTALL_BUDGET_MS, ensurePwBrowserOrSkip } from './tools/pwInstall.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const imgsDir = path.join(__dirname, 'imgs')
@@ -111,7 +112,7 @@ describe('compare - 圖片辨識與點擊', function () {
 
     after(async function () {
         if (browser) await browser.close()
-        fs.rmSync(outDir, { recursive: true, force: true })
+        rmTree(outDir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }

@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { spawnSync } from 'child_process'
 import { repoDir, testDir, toolsDir } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //規格(規則R06, 任務書第184項): 負載執行器(test/tools/loadTrial.mjs, loadPreload.mjs)為wsemi統一版, 兩檔同時整份複製自node_modules/wsemi/test/tools/, 不各自修改;
 //  環境變數統一WSEMI_LT_*(原MKEY_LT_*已廢); 不退出之失敗鍵為(mocha did not exit); --exit-grace即--hang-sec; --run-max預設900秒; --guard失敗離開碼3
@@ -50,12 +51,12 @@ describe('負載執行器: wsemi統一版', function () {
     }
 
     before(function () {
-        fs.rmSync(fdt, { recursive: true, force: true })
+        rmTree(fdt)
         fs.mkdirSync(fdt, { recursive: true })
     })
 
     after(function () {
-        fs.rmSync(fdt, { recursive: true, force: true })
+        rmTree(fdt)
     })
 
     it('R06-1 兩檔與node_modules/wsemi/test/tools/之版本位元組全等(不各自修改; 不符時須同時重新複製兩檔)', function () {

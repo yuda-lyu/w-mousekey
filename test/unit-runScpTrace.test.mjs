@@ -6,6 +6,7 @@ import mk from '../src/mousekey.mjs'
 import runScp from '../src/runScp.mjs'
 import { testDir } from './tools/helper.mjs'
 import { makeRecorder, flush } from './tools/traceRecorder.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //runScp之步驟、步間延時、重複與opt.onTrace: 滑鼠(mk.mouseClick)以測試替身記錄, 腳本解析與步驟排程走真實實作;
 //以onTrace事件(而非固定延時)同步, 延遲長短(腳本之delay)為規格者以假時鐘驗證; 不需桌面與執行檔
@@ -27,7 +28,7 @@ describe('runScp - onTrace', function () {
     }
 
     before(function () {
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(dir, { recursive: true })
         mk.mouseClick = async (x, y) => {
             clicks.push([x, y])
@@ -40,7 +41,7 @@ describe('runScp - onTrace', function () {
     after(function () {
         mk.mouseClick = orig.mouseClick
         mock.timers.reset()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }

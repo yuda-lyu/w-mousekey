@@ -5,6 +5,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { rmTree } from './rmTree.mjs'
 
 let lookAt = (fp) => fs.lstatSync(fp, { throwIfNoEntry: false })
 
@@ -84,7 +85,7 @@ export function openDirLinks(preferred) {
             }
             links = []
             if (tempDir) {
-                fs.rmSync(tempDir, { recursive: true, force: true })
+                rmTree(tempDir)
                 tempDir = null
             }
         },

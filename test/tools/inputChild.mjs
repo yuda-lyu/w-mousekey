@@ -93,6 +93,78 @@ for (let [label, v] of Object.entries(values)) {
 await errOf(() => mk.mouseDblClick(5, 6))
 out.dbl = take().map((c) => c[2])
 
+//座標(必須之位置參數): 逐函數、逐位置代入各樣本, 其餘座標取有效值; 記錄錯誤訊息與送出之引數
+let coordValues = {
+    '7': 7,
+    '\'7\'': '7',
+    '\' 7 \'': ' 7 ',
+    '1.5': 1.5,
+    '\'1.5\'': '1.5',
+    '-3': -3,
+    '\'-3\'': '-3',
+    '\'-0.5\'': '-0.5',
+    '0': 0,
+    '-0': -0,
+    '\'1e2\'': '1e2',
+    '\'+5\'': '+5',
+    '\'.5\'': '.5',
+    'undef': undefined,
+    'null': null,
+    '\'\'': '',
+    '\'  \'': '  ',
+    '\'abc\'': 'abc',
+    '\'0x10\'': '0x10',
+    '\'1,234\'': '1,234',
+    '\'1e400\'': '1e400',
+    'nan': NaN,
+    'inf': Infinity,
+    '-inf': -Infinity,
+    '\'Infinity\'': 'Infinity',
+    'true': true,
+    'false': false,
+    'bigint': BigInt(1),
+    '{}': {},
+    '[]': [],
+    '[7]': [7],
+    'new Number': new Number(7), // eslint-disable-line no-new-wrappers
+    'symbol': Symbol('7'),
+}
+let coordFns = {
+    mouseClick: { names: ['x', 'y'], base: [10, 20], tail: ['left'] },
+    mouseDblClick: { names: ['x', 'y'], base: [10, 20], tail: ['left'] },
+    mouseDrag: { names: ['x1', 'y1', 'x2', 'y2'], base: [10, 20, 30, 40], tail: ['left'] },
+    mouseScroll: { names: ['x', 'y'], base: [10, 20], tail: ['up'] },
+}
+out.coords = {}
+for (let [fn, { names, base, tail }] of Object.entries(coordFns)) {
+    out.coords[fn] = {}
+    for (let [i, name] of names.entries()) {
+        out.coords[fn][name] = {}
+        for (let [label, v] of Object.entries(coordValues)) {
+            let args = [...base]
+            args[i] = v
+            let e = await errOf(() => mk[fn](...args, ...tail))
+            out.coords[fn][name][label] = { error: e, args: take().map((c) => c[2]) }
+        }
+    }
+}
+
+//座標無效之失敗通道: 回傳之Promise reject, 不同步拋錯
+out.coordChannel = await (async () => {
+    let p = null
+    try {
+        p = mk.mouseClick('', 1)
+    }
+    catch (err) {
+        return 'sync-throw'
+    }
+    if (!p || typeof p.then !== 'function') {
+        return 'not-promise'
+    }
+    return p.then(() => 'resolved', () => 'rejected')
+})()
+take()
+
 //送出內容: sendChar、sendString、sendCombo
 let contents = {
     '\'ab\'': 'ab',

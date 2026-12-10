@@ -4,6 +4,7 @@ import fs from 'fs'
 import runScp from '../src/runScp.mjs'
 import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //同步原則: 載入後等頁面就緒並以桌面截圖見到目標為條件, 腳本執行後等#result之文字, 不以固定延時作同步手段;
 //runScp自身之步間延時、重複與錯誤處理見unit-runScpTrace.test.mjs(以onTrace事件同步, 滑鼠以替身, 不需桌面);
@@ -57,6 +58,6 @@ describe('runScp', function () {
         assert.strictEqual(text, 'CLICKED', '腳本應點擊到圖片按鈕')
 
         fs.unlinkSync(scriptPath)
-        fs.rmSync(tmpDir, { recursive: true })
+        rmTree(tmpDir)
     })
 })

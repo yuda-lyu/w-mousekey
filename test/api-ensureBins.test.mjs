@@ -12,6 +12,7 @@ import sc from '../src/screen.mjs'
 import recScp from '../src/recScp.mjs'
 import WMousekey from '../src/WMousekey.mjs'
 import { repoDir, toolsDir, tmpRoot, readManifest, sha256Of, buildMirror, setBinEnv, AHK_EXE, AHK_SCRIPTS, SCREEN_EXE } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 
 let manifest = readManifest()
@@ -84,7 +85,7 @@ describe(`ensureBins (T3~T7)`, function() {
     }
 
     before(async function() {
-        fs.rmSync(fdt, { recursive: true, force: true })
+        rmTree(fdt)
         fs.mkdirSync(fdt, { recursive: true })
         server = http.createServer((req, res) => {
             urls.push(req.url)
@@ -107,7 +108,7 @@ describe(`ensureBins (T3~T7)`, function() {
         await new Promise((resolve) => {
             server.close(resolve)
         })
-        fs.rmSync(fdt, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        rmTree(fdt)
         rmTmp()
     })
 
@@ -410,6 +411,48 @@ describe(`ensureBins wiring in w-mousekey`, function() {
         assert.strict.deepStrictEqual(fetchCalls, [])
     })
 
+    //argsOf, 執行run後交給AutoHotkey之腳本引數(去掉/force與腳本路徑)
+    let argsOf = async (run) => {
+        calls.length = 0
+        await run()
+        assert.strict.equal(calls.length, 1)
+        return calls[0].args.slice(2)
+    }
+
+    it('mousekey coordinates given as numbers (decimals, negatives) or canonical numeric strings reach AutoHotkey unchanged (positive control)', async function() {
+        //spec 主控裁示(第906項): 收小數、負數; 有效輸入送出之內容不變(標準寫法之數字字串轉值後字串化仍同原字串)
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseClick(7, -3)), ['7', '-3', 'left', '1'])
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseClick('7', '-3')), ['7', '-3', 'left', '1'])
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseDrag(1.5, -2.5, '3', '-4.25')), ['1.5', '-2.5', '3', '-4.25', 'left'])
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseScroll(-10, 0, 'up')), ['-10', '0', 'up', '3'])
+        assert.strict.deepStrictEqual(fetchCalls, [])
+    })
+
+    it('mousekey coordinates given as other numeric strings (spaces, exponent, plus sign) reach AutoHotkey as the converted numbers', async function() {
+        //spec 主控裁示(第906項)、dspec K4: 數字字串一經判定即使用轉換後之數值(不把' 12 '、'1e1'原樣交AutoHotkey解讀)
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseClick(' 12 ', '-3.5')), ['12', '-3.5', 'left', '1'])
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseDrag('1e1', 2.5, -3, '+4')), ['10', '2.5', '-3', '4', 'left'])
+        assert.strict.deepStrictEqual(await argsOf(() => mk.mouseDblClick('.5', '-0')), ['0.5', '0', 'left', '2'])
+        assert.strict.deepStrictEqual(fetchCalls, [])
+    })
+
+    it('mousekey actions with an invalid coordinate reject before AutoHotkey64.exe is started (no substitute moukey)', async function() {
+        //spec 主控裁示(第906項): 座標須為有效數字, 否則拒絕; 先於任何實體輸入(V17), 訊息固定、不含給定值(K9)
+        let table = [
+            ['mouseClick x empty', () => mk.mouseClick('', 2), 'invalid x: must be a valid number'],
+            ['mouseClick y null', () => mk.mouseClick(1, null), 'invalid y: must be a valid number'],
+            ['mouseDblClick x NaN', () => mk.mouseDblClick(NaN, 2), 'invalid x: must be a valid number'],
+            ['mouseDrag y2 missing', () => mk.mouseDrag(1, 2, 3), 'invalid y2: must be a valid number'],
+            ['mouseScroll x true', () => mk.mouseScroll(true, 2, 'up'), 'invalid x: must be a valid number'],
+        ]
+        for (let [label, run, message] of table) {
+            calls.length = 0
+            await assert.rejects(run, { message }, label)
+            assert.strict.deepStrictEqual(calls, [], `${label}: AutoHotkey must not be started`)
+        }
+        assert.strict.deepStrictEqual(fetchCalls, [])
+    })
+
     //fetchedNames, 在全新之快取夾執行run, 回傳其中取得之檔名(檢核各功能只取所需之檔, 不取清單內其餘之檔)
     let fetchedNames = async (tag, run) => {
         let fdSolo = path.join(tmpRoot, `ensureBins-wiring-${tag}`)
@@ -421,7 +464,7 @@ describe(`ensureBins wiring in w-mousekey`, function() {
         }
         finally {
             process.env.W_BIN_CACHE = bk
-            fs.rmSync(fdSolo, { recursive: true, force: true })
+            rmTree(fdSolo)
         }
     }
 
@@ -491,7 +534,7 @@ describe(`ensureBins wiring in w-mousekey`, function() {
         let ent = entOf('zclick.ahk')
         let fdSha = path.join(fdCache, ent.sha256)
         let shaExisted = fs.existsSync(fdSha)
-        fs.rmSync(fdCwd, { recursive: true, force: true })
+        rmTree(fdCwd)
         fs.mkdirSync(fdCwd, { recursive: true })
         buildMirror(fdMirror)
         try {
@@ -509,7 +552,7 @@ describe(`ensureBins wiring in w-mousekey`, function() {
         }
         finally {
             if (!shaExisted) {
-                fs.rmSync(fdSha, { recursive: true, force: true })
+                rmTree(fdSha)
             }
             if (!existed) {
                 try {
@@ -519,8 +562,8 @@ describe(`ensureBins wiring in w-mousekey`, function() {
                     //ignore
                 }
             }
-            fs.rmSync(fdCwd, { recursive: true, force: true })
-            fs.rmSync(fdMirror, { recursive: true, force: true })
+            rmTree(fdCwd)
+            rmTree(fdMirror)
         }
     })
 

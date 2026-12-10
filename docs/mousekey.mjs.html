@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ckPic">ckPic</a></li><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ckPic">ckPic</a></li><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#mouseClick">mouseClick</a></li><li><a href="global.html#mouseDblClick">mouseDblClick</a></li><li><a href="global.html#mouseDrag">mouseDrag</a></li><li><a href="global.html#mouseScroll">mouseScroll</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#sendChar">sendChar</a></li><li><a href="global.html#sendCombo">sendCombo</a></li><li><a href="global.html#sendString">sendString</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
     
 </nav>
 
@@ -49,6 +49,7 @@
 import isfun from 'wsemi/src/isfun.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import cint from 'wsemi/src/cint.mjs'
 import ensureBins from './ensureBins.mjs'
 import ks from './keySyntax.mjs'
@@ -160,30 +161,85 @@ function toTimes(v, def, name) {
 }
 
 
+//toCoord, 螢幕座標(必須之位置參數): 有效數字(含數字字串、小數、負數)取轉換後之數值; 其餘(含undefined、null、''、NaN、±Infinity、布林、BigInt)拒絕, 免得AutoHotkey把空值當成未給而於目前游標處動作
+function toCoord(v, name) {
+    if (!isenum(v)) {
+        throw new Error(`invalid ${name}: must be a valid number`)
+    }
+    return Number(v)
+}
+
+
+/**
+ * 於螢幕座標(x, y)點擊滑鼠
+ *
+ * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
+ * @param {Number|String} y 輸入螢幕Y座標，同x
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @param {Integer|String} [count=1] 輸入點擊次數，非負整數(收數字字串)，預設1，未給或null取預設，給了而無效即拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(座標與次數之訊息不含給定值)
+ */
 async function mouseClick(x, y, button = 'left', count = 1) {
+    let px = toCoord(x, 'x')
+    let py = toCoord(y, 'y')
     let n = toTimes(count, 1, 'count')
     let mkc = getMoukey()
     let btn = normalizeBtn(button)
-    await mkc('click', [x, y, btn, n])
+    await mkc('click', [px, py, btn, n])
 }
 
+/**
+ * 於螢幕座標(x, y)雙擊滑鼠
+ *
+ * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
+ * @param {Number|String} y 輸入螢幕Y座標，同x
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標或按鈕無效時reject，先於任何滑鼠動作(座標之訊息不含給定值)
+ */
 async function mouseDblClick(x, y, button = 'left') {
+    let px = toCoord(x, 'x')
+    let py = toCoord(y, 'y')
     let mkc = getMoukey()
     let btn = normalizeBtn(button)
-    await mkc('click', [x, y, btn, 2])
+    await mkc('click', [px, py, btn, 2])
 }
 
+/**
+ * 自螢幕座標(x1, y1)拖曳至(x2, y2)
+ *
+ * @param {Number|String} x1 輸入起點X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
+ * @param {Number|String} y1 輸入起點Y座標，同x1
+ * @param {Number|String} x2 輸入終點X座標，同x1
+ * @param {Number|String} y2 輸入終點Y座標，同x1
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標或按鈕無效時reject，先於任何滑鼠動作(座標之訊息不含給定值)
+ */
 async function mouseDrag(x1, y1, x2, y2, button = 'left') {
+    let px1 = toCoord(x1, 'x1')
+    let py1 = toCoord(y1, 'y1')
+    let px2 = toCoord(x2, 'x2')
+    let py2 = toCoord(y2, 'y2')
     let mkc = getMoukey()
     let btn = normalizeBtn(button)
-    await mkc('drag', [x1, y1, x2, y2, btn])
+    await mkc('drag', [px1, py1, px2, py2, btn])
 }
 
+/**
+ * 於螢幕座標(x, y)捲動滾輪
+ *
+ * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
+ * @param {Number|String} y 輸入螢幕Y座標，同x
+ * @param {String} direction 輸入方向字串，'up'、'down'、'left'或'right'(不分大小寫)，必須參數，其餘拒絕
+ * @param {Integer|String} [amount=3] 輸入捲動格數，非負整數(收數字字串)，預設3，未給或null取預設，給了而無效即拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、方向或格數無效時reject，先於任何滑鼠動作(座標與格數之訊息不含給定值)
+ */
 async function mouseScroll(x, y, direction, amount = 3) {
+    let px = toCoord(x, 'x')
+    let py = toCoord(y, 'y')
     let n = toTimes(amount, 3, 'amount')
     let mkc = getMoukey()
     let dir = normalizeDir(direction)
-    await mkc('scroll', [x, y, dir, n])
+    await mkc('scroll', [px, py, dir, n])
 }
 
 //toContent, 送出之鍵盤內容: 字串原樣, 有限數字字串化; 其餘(含undefined、null)拒絕, 免得把'undefined'、'[object Object]'等字樣鍵入
@@ -198,18 +254,36 @@ function toContent(v, name) {
 }
 
 
+/**
+ * 送出單一字元之純文字(SendText)
+ *
+ * @param {String|Number} char 輸入字元，字串或有限數字(數字字串化後送出)，必須參數，其餘(含undefined、null)拒絕
+ * @returns {Promise} 回傳Promise，resolve代表已送出；內容無效時reject，先於任何鍵盤動作
+ */
 async function sendChar(char) {
     let s = toContent(char, 'char')
     let mkc = getMoukey()
     await mkc('sendChar', [s])
 }
 
+/**
+ * 送出純文字字串(SendText)
+ *
+ * @param {String|Number} str 輸入字串，字串或有限數字(數字字串化後送出)，必須參數，其餘(含undefined、null)拒絕
+ * @returns {Promise} 回傳Promise，resolve代表已送出；內容無效時reject，先於任何鍵盤動作
+ */
 async function sendString(str) {
     let s = toContent(str, 'str')
     let mkc = getMoukey()
     await mkc('sendString', [s])
 }
 
+/**
+ * 送出組合鍵
+ *
+ * @param {String|Number} combo 輸入xdotool風格之組合鍵字串(如'ctrl+v'、'F5')，字串或有限數字，必須參數，其餘(含undefined、null)拒絕
+ * @returns {Promise} 回傳Promise，resolve代表已送出；內容無效時reject，先於任何鍵盤動作
+ */
 async function sendCombo(combo) {
     let s = toContent(combo, 'combo')
     let mkc = getMoukey()
@@ -244,7 +318,7 @@ export default obj
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 10 2026 06:35:37 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 11 2026 07:49:16 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

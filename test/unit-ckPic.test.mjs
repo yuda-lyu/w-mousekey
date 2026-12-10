@@ -7,6 +7,7 @@ import mk from '../src/mousekey.mjs'
 import ckPic from '../src/ckPic.mjs'
 import { testDir, imgsDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //ckPic之辨識與點擊邏輯: 螢幕截圖(sc.screenSave)與滑鼠(mk.mouseClick)以測試替身供給/記錄, 影像比對走真實實作; 不需桌面、瀏覽器與執行檔, 故於預設全套中跑
 describe('ckPic (替身截圖與滑鼠)', function () {
@@ -25,7 +26,7 @@ describe('ckPic (替身截圖與滑鼠)', function () {
 
     before(async function () {
         await ensureImages()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(picDir, { recursive: true })
         fs.mkdirSync(tmpDir, { recursive: true })
         fs.copyFileSync(path.join(imgsDir, 'target.png'), path.join(picDir, 'target.png'))
@@ -47,7 +48,7 @@ describe('ckPic (替身截圖與滑鼠)', function () {
     after(function () {
         sc.screenSave = orig.screenSave
         mk.mouseClick = orig.mouseClick
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }
@@ -135,11 +136,11 @@ describe('ckPic (有頭真Chrome與真實桌面)', function () {
         if (browser) await browser.close()
         restoreBin()
         try {
-            fs.rmSync(picDir, { recursive: true })
+            rmTree(picDir)
         }
         catch { /* ignore */ }
         try {
-            fs.rmSync(tmpDir, { recursive: true })
+            rmTree(tmpDir)
         }
         catch { /* ignore */ }
     })

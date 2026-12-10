@@ -10,7 +10,7 @@ import ckPic from './ckPic.mjs'
 /**
  * 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束
  *
- * 每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，辨識所需之圖檔或資料夾不存在時ckPic拋錯，錯誤原樣向外拋出
+ * 每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，由ckPic檢測(給了而無效即拒絕，於第1輪之首次ckPic、任何截圖之前)；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出
  *
  * numMax給了而無效即拒絕(未給、null、undefined取預設)，timeDelay給了而非其種類者視為未給(取預設)；opt須為一般物件，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)
  *

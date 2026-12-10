@@ -8,11 +8,13 @@ import sc from '../src/screen.mjs'
 import mk from '../src/mousekey.mjs'
 import compare from '../src/compare.mjs'
 import ckPic from '../src/ckPic.mjs'
+import ckPics from '../src/ckPics.mjs'
 import waitPics from '../src/waitPics.mjs'
 import runScp from '../src/runScp.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
 import { setBinEnv, toolsDir } from './tools/binEnv.mjs'
 import { makeRecorder, flush } from './tools/traceRecorder.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //數值與布林opt之檢測與轉換(主控跨套件規格dspec〈輸入參數之檢測機制〉): K3(給了而非該種類者視為未給、改用預設; 決定寫入目標之路徑opt則拒絕)、
 //K4(數字字串一經判為數字即用轉換後之值)、K5(布林與數字不互轉)、V4(opt須為一般物件)、V17(檢測先於副作用)。
@@ -37,7 +39,7 @@ describe('opt值之檢測與轉換', function () {
 
     before(async function () {
         await ensureImages()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(picDir, { recursive: true })
         fs.mkdirSync(tmpDir, { recursive: true })
         fs.copyFileSync(path.join(imgsDir, 'target.png'), path.join(picDir, 'target.png'))
@@ -71,7 +73,7 @@ describe('opt值之檢測與轉換', function () {
         mk.mouseDrag = orig.mouseDrag
         compare.calcSimilarityAndDraw = orig.calcSimilarityAndDraw
         mock.timers.reset()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }
@@ -256,17 +258,40 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual(clicks, [])
         })
 
-        it('modeCompare: color以彩色比對, gray與其餘值以灰階比對', async function () {
+        //label, 樣本之標籤(不可字串化者只取型別)
+        let label = (v) => {
+            try {
+                return `${typeof v}:${String(v)}`
+            }
+            catch {
+                return typeof v
+            }
+        }
+
+        it('modeCompare(比對方式): \'color\'以彩色、\'gray\'與未給、null以灰階比對(正向對照)', async function () {
             let seen = []
             compare.calcSimilarityAndDraw = async (a, b, c, d, o) => {
                 seen.push(o.useToGray)
                 return orig.calcSimilarityAndDraw(a, b, c, d, o)
             }
-            for (let v of ['color', 'gray', 'abc', 5, undefined]) {
+            for (let v of ['color', 'gray', undefined, null]) {
                 await ckPic('target', base({ withClick: false, modeCompare: v }))
             }
-            //spec: 只有'color'為彩色(useToGray=false), 其餘為預設灰階
-            assert.deepStrictEqual(seen, [false, true, true, true, true])
+            //spec: 只有'color'為彩色(useToGray=false); 'gray'與未給、null(V5)為灰階
+            assert.deepStrictEqual(seen, [false, true, true, true])
+        })
+
+        it('modeCompare(比對方式): 給了而非\'gray\'、\'color\'即拒絕, 不改用灰階、不截圖不點擊', async function () {
+            let seen = []
+            compare.calcSimilarityAndDraw = async (a, b, c, d, o) => {
+                seen.push(o.useToGray)
+                return orig.calcSimilarityAndDraw(a, b, c, d, o)
+            }
+            for (let v of ['abc', 'GRAY', 'Color', ' gray', 'gray ', '', 5, 0, true, false, {}, [], ['gray'], new String('gray')]) { // eslint-disable-line no-new-wrappers
+                //spec 主控裁示(第906項): 決定比對方式之鍵給了而無效即拒絕, 不改用灰階(dspec §11 K3例外、S3); 訊息固定、不含給定值(K9、V19)
+                await assert.rejects(() => ckPic('target', base({ modeCompare: v })), { message: `invalid opt.modeCompare: must be one of 'gray', 'color'` }, label(v))
+            }
+            assert.deepStrictEqual([seen, shots, clicks, drags], [[], [], [], []])
         })
 
         //以夾具內之暫存夾為工作目錄執行: 應被拒之輸入若被放行(舊版或變異), 其預設相對路徑'./_tmp'亦落在夾具內
@@ -320,12 +345,43 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual(clicks, [[160, 110]])
         })
 
-        it('fdTar無效取預設\'./pic\'; 資料夾不存在之訊息列實際採用之路徑, 不回顯給定值', async function () {
+        it('fdTar(比對之目標圖所在夾): 給了而非非空字串即拒絕, 不改用預設夾、不截圖不點擊', async function () {
             let cwd = process.cwd()
+            //工作目錄設為夾具根: 其下之./pic內有目標圖, 無效值若改用預設夾即會比對並點擊(修前之行為)
+            process.chdir(dir)
+            try {
+                for (let v of [12345, '', true, {}, [], [picDir], new String(picDir)]) { // eslint-disable-line no-new-wrappers
+                    //spec 主控裁示(第906項): 決定比對對象之鍵給了而無效即拒絕(dspec §11 K3例外、S1只收原始字串); 訊息固定、不含給定值(K9、V19)
+                    await assert.rejects(() => ckPic('target', base({ fdTar: v })), { message: 'invalid opt.fdTar: must be a non-empty string' }, label(v))
+                }
+                assert.deepStrictEqual([shots, clicks, drags], [[], [], []])
+            }
+            finally {
+                process.chdir(cwd)
+            }
+        })
+
+        it('fdTar: 有效路徑照用; 未給與null取預設\'./pic\'; 資料夾不存在之檢查照舊(正向對照)', async function () {
+            let cwd = process.cwd()
+            //spec: 有效之路徑照用
+            assert.strictEqual(await ckPic('target', base({})), true)
+            assert.deepStrictEqual(clicks, [[160, 110]])
+            process.chdir(dir)
+            try {
+                for (let v of [undefined, null]) {
+                    clicks = []
+                    //spec V5: 未給與null取預設'./pic'(此工作目錄下為夾具之pic夾, 故照常比對並點擊)
+                    assert.strictEqual(await ckPic('target', base({ fdTar: v })), true, label(v))
+                    assert.deepStrictEqual(clicks, [[160, 110]], label(v))
+                }
+            }
+            finally {
+                process.chdir(cwd)
+            }
             process.chdir(tmpDir) //此夾下無./pic
             try {
-                //spec K3/K9: 非字串視為未給, 訊息不回顯給定值
-                await assert.rejects(() => ckPic('target', { fdTar: 12345, fdTmp: tmpDir }), { message: 'opt.fdTar[./pic] is not a folder' })
+                //資料夾不存在之檢查照舊: 訊息列實際採用之路徑
+                await assert.rejects(() => ckPic('target', { fdTmp: tmpDir }), { message: 'opt.fdTar[./pic] is not a folder' })
             }
             finally {
                 process.chdir(cwd)
@@ -473,12 +529,17 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual([clicks.length, drags.length], [1, 0])
         })
 
-        it('opt.debug=true: 對改用預設之鍵輸出警告, 不含給定值', async function () {
+        it('opt.debug=true: ckPic之鍵皆為拒絕類, 無效即拒絕而不警告; waitPics之timeDelay改用預設時輸出警告; 皆不含給定值', async function () {
             useStubCompare()
             let msgs = []
-            await ckPic('target', base({ modeCompare: 'zzz-secret', debug: true, funLog: (m) => msgs.push(m) }))
-            //spec K3(opt.debug)、K9
-            assert.deepStrictEqual(msgs, [`[w-mousekey ckPic] invalid opt.modeCompare: must be one of 'gray', 'color', using default 'gray'`])
+            let err = await ckPic('target', base({ modeCompare: 'zzz-secret', debug: true, funLog: (m) => msgs.push(m) })).then(() => null, (e) => e)
+            //spec 主控裁示(第906項): modeCompare給了而無效即拒絕(不改用預設, 故無「改用預設」之警告); K9訊息不含給定值
+            assert.ok(err && err.message === `invalid opt.modeCompare: must be one of 'gray', 'color'`, 'modeCompare無效須拒絕')
+            assert.deepStrictEqual([msgs, shots, clicks], [[], [], []])
+            //spec K3(opt.debug)、K9: 非拒絕類之鍵改用預設時警告
+            let r = await waitPics('target', base({ numMax: 1, timeDelay: 'zzz-secret', withClick: false, debug: true, funLog: (m) => msgs.push(m) }))
+            assert.strictEqual(r, true)
+            assert.deepStrictEqual(msgs, ['[w-mousekey waitPics] invalid opt.timeDelay: must be a number from 0 to 2147483647, using default 1500'])
         })
     })
 
@@ -574,6 +635,28 @@ describe('opt值之檢測與轉換', function () {
 
         it('opt非一般物件: 輪次取預設, ckPic拒絕之錯誤原樣向外拋出', async function () {
             await assert.rejects(() => waitPics('target', 'abc'), { message: 'invalid opt: must be a readable object' })
+        })
+
+        it('轉傳給ckPic之fdTar、modeCompare(waitPics、ckPics): 給了而無效即拒絕(ckPic之訊息原樣), 不截圖不點擊; waitPics於第1輪即拋出', async function () {
+            let cwd = process.cwd()
+            //工作目錄設為夾具根: 其下之./pic內有目標圖, 無效之fdTar若改用預設夾即會比對並點擊(修前之行為)
+            process.chdir(dir)
+            try {
+                for (let [key, v, message] of [
+                    ['modeCompare', 'Color', `invalid opt.modeCompare: must be one of 'gray', 'color'`],
+                    ['fdTar', '', 'invalid opt.fdTar: must be a non-empty string'],
+                ]) {
+                    let rec = makeRecorder()
+                    //spec 主控裁示(第906項): 轉傳opt之入口隨ckPic一致(V8由下游檢測)
+                    await assert.rejects(() => waitPics('target', opt({ [key]: v, withClick: true, onTrace: rec.onTrace })), { message }, `waitPics ${key}`)
+                    assert.deepStrictEqual(rec.events.map((e) => e.type), ['round', 'error'], `waitPics ${key}`)
+                    await assert.rejects(() => ckPics('target', base({ [key]: v })), { message }, `ckPics ${key}`)
+                }
+                assert.deepStrictEqual([shots, clicks, drags], [[], [], []])
+            }
+            finally {
+                process.chdir(cwd)
+            }
         })
     })
 

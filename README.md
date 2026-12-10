@@ -25,6 +25,13 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
 | mousekey.init | opt, opt.moukey |  |
+| mousekey.mouseClick | x, y, [button], [count] | 於螢幕座標(x, y)點擊滑鼠 |
+| mousekey.mouseDblClick | x, y, [button] | 於螢幕座標(x, y)雙擊滑鼠 |
+| mousekey.mouseDrag | x1, y1, x2, y2, [button] | 自螢幕座標(x1, y1)拖曳至(x2, y2) |
+| mousekey.mouseScroll | x, y, direction, [amount] | 於螢幕座標(x, y)捲動滾輪 |
+| mousekey.sendChar | char | 送出單一字元之純文字(SendText) |
+| mousekey.sendString | str | 送出純文字字串(SendText) |
+| mousekey.sendCombo | combo | 送出組合鍵 |
 | screen.init | opt, opt.screenshot |  |
 | ckPic | name, [opt], [opt.fdTar], [opt.fdTmp], [opt.modeCompare], [opt.x], [opt.y], [opt.width], [opt.height], [opt.threshold], [opt.withClick], [opt.withDrag], [opt.dx] | 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳 |
 | waitPics | names, [opt], [opt.numMax], [opt.timeDelay], [opt.onTrace] | 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束 |
@@ -201,16 +208,21 @@ catch (err) {
 | 入口 | 參數 | 有效值 | 原本之行為 |
 |---|---|---|---|
 | `mouseClick` / `mouseScroll` | `count` / `amount` | 非負整數(收數字字串) | 原值字串化交 AutoHotkey 解讀(`null` 為字串 `null`,現取預設) |
+| `mouseClick` / `mouseDblClick` / `mouseScroll` / `mouseDrag` | 座標 `x`、`y`(`mouseDrag` 為 `x1`、`y1`、`x2`、`y2`) | 有效數字:數值或數字字串(可含頭尾空白、科學記號),可為小數、負數(多螢幕之座標可為負);數字字串以**轉換後之數值**送出(`' 12 '` 送 `12`、`'1e1'` 送 `10`);必須參數,`undefined`、`null`、`''`、`NaN`、`Infinity`、布林、BigInt 亦拒絕 | 原值字串化交 AutoHotkey 解讀:空字串等可能被當成未給而於目前游標處點擊(依 AutoHotkey `Click` 之參數規則推定,未實跑) |
 | `sendChar` / `sendString` / `sendCombo` | 內容(`char` / `str` / `combo`) | 字串(含空字串;`sendCombo('')` 之 AutoHotkey 路徑照舊拒絕)或有限數字;`undefined`、`null` 亦拒絕 | 任意值字串化後送出,`sendString(undefined)` 會鍵入 `undefined` 字樣 |
 | `ckPic`(`ckPics`、`waitPics` 經之) | `x`、`y`;`width`、`height` | 非負整數;正整數(收數字字串) | 數字字串、`null` 與其他無效值由截圖裁切拋錯、不點擊(現收數字字串,`null` 取預設) |
 | 同上 | `dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2` | 有效數字(收數字字串) | 原值直接相加後交 AutoHotkey:`dx: '5'` 成字串串接而點到錯誤位置 |
 | `ckPic`(`ckPics`、`waitPics` 經之) | `withClick`、`withDrag` | `true`、`false` | 依真假值:`'false'` 會點擊、拖曳;`0`、`null` 不點擊(`null` 現取預設 `true`,要不點擊請給 `false`) |
 | 同上 | `threshold` | 有效數字(收數字字串) | `null` 當 0(相似度大於 0 即點擊);非數字字串永不通過 |
 | 同上 | `fdTmp`(截圖寫入夾) | 非空字串 | 非字串或空字串改用 `./_tmp` |
+| 同上 | `fdTar`(目標圖所在夾,決定比對之對象) | 非空字串(資料夾不存在照舊拒絕) | 非字串或空字串改用 `./pic`(工作目錄下另有 `./pic` 時以另一批範本比對而點擊) |
+| 同上 | `modeCompare`(比對方式) | `'gray'`、`'color'` | 其餘值(含 `'Color'`、`'GRAY'`)改用灰階(可能點到同形異色之目標) |
 | `waitPics` | `numMax` | 非負安全整數(收數字字串);**`Infinity` 不再代表無限** | `Infinity` 輪詢到找到為止;`'abc'` 為 0 輪 |
 | `runScp` 之腳本 | `repeat` | 安全整數,負數代表無限重複;**`Infinity` 不再代表無限** | 非整數取 1 照樣點擊;全部腳本物件現於任何點擊前檢測完 |
 
-- 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be a non-negative integer`、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`、`invalid script[<序號>].repeat: must be a safe integer`.
+- 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be a non-negative integer`、`invalid x: must be a valid number`(座標,名稱依參數)、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`(如 `invalid opt.modeCompare: must be one of 'gray', 'color'`、`invalid opt.fdTar: must be a non-empty string`)、`invalid script[<序號>].repeat: must be a safe integer`.
+- 座標先於點擊次數、按鈕與方向檢測;合法之數值座標(含小數、負數)送出之內容不變,標準寫法之數字字串(如 `'7'`、`'-3'`)轉值後字串化亦同原字串,僅含空白、科學記號、正號等之寫法改以數值送出.
+- `waitPics`、`ckPics` 轉傳之 `fdTar`、`modeCompare` 由 `ckPic` 檢測:無效時於第 1 輪之首次 `ckPic`、任何截圖之前拒絕(`waitPics` 之 `onTrace` 收到 `round`、`error`).
 - `dx1`～`dy2` 即使 `withDrag` 為 `false`、`dx`／`dy` 即使 `withClick` 為 `false`,給了無效值仍拒絕.
 - `ckPic` 建立 `fdTmp` 失敗(如該路徑為既有檔案)時於截圖前 reject `ckPic: failed to create the folder of opt.fdTmp`(原忽略結果,截圖後寫檔才失敗);指向資料夾之目錄連結照舊可用.
 - `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).
@@ -221,8 +233,8 @@ catch (err) {
 涉及 `ckPic`、`ckPics`、`waitPics`、`compare`、`runScp`、`recScp`.合法之數值型別輸入行為不變;下列為變更:
 
 - 數值收數字字串(可含頭尾空白、科學記號)並**使用轉換後之值**:`ckPic` 之 `x`、`y`、`width`、`height`、`threshold`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`,`waitPics` 之 `numMax`、`timeDelay`,`compare` 之 `drawBorderWidth`、`drawCircleRadius`,腳本(`runScp`)之 `repeat`、`x`、`y`、`delay`.原本 `dx: '5'` 會與中心座標做字串串接而點到錯誤位置.
-- 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`;`ckPic` 之 `fdTar`、`modeCompare` 照舊取預設.
-- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`ckPics([])` 未呼叫 `ckPic`,`waitPics` 之 `numMax: 0` 亦未呼叫,二者不檢 `ckPic` 之鍵.`opt.debug: true` 時,改用預設之鍵會輸出警告.
+- 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`.(`ckPic` 之 `fdTar`、`modeCompare` 已改為給了而無效即拒絕,見上表.)
+- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`ckPics([])` 未呼叫 `ckPic`,`waitPics` 之 `numMax: 0` 亦未呼叫,二者不檢 `ckPic` 之鍵.`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).
 - 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯);`delay` 非 0~2147483647 之整數取 0.
 - `recScp` 寫腳本檔失敗時以離開碼 1 結束並輸出原因(原本離開碼 0、無任何訊息).
 

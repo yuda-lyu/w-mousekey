@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import waitPics from '../src/waitPics.mjs'
 import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //同步原則: 載入後等頁面就緒並以桌面截圖見到目標為條件, 點擊後等#result之文字, 不以固定延時作同步手段;
 //waitPics自身之輪詢行為(輪次、等待、放棄)與點擊目標圖中心見unit-waitPicsTrace.test.mjs(以onTrace事件同步, 截圖與滑鼠以替身, 不需桌面);
@@ -51,11 +52,11 @@ describe('waitPics', function () {
         if (browser) await browser.close()
         if (restoreBin) restoreBin()
         try {
-            fs.rmSync(picDir, { recursive: true })
+            rmTree(picDir)
         }
         catch { /* ignore */ }
         try {
-            fs.rmSync(tmpDir, { recursive: true })
+            rmTree(tmpDir)
         }
         catch { /* ignore */ }
     })

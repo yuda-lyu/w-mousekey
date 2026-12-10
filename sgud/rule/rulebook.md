@@ -17,6 +17,7 @@
 | R09 | 預設 `npm test` 0 次有頭啟動、0 次安裝版瀏覽器啟動、0 次實體滑鼠鍵盤輸入、0 次外連;需有頭真 Chrome 與實體輸入之測試只在 `WMOUSEKEY_REAL_CHROME=1` 時執行 | `test/unit-pwOnly.test.mjs`(R07-3,3b,4),`test/unit-pwWiring.test.mjs`(R07-7~9) |
 | R10 | 數值與布林之 opt 與腳本數值:經 wsemi `getOptReader`／`iseint`／`isenum` 檢測,**使用轉換後之值**;**決定實體輸入之是否、次數、位置、內容之參數與寫入目標:給了而無效即拒絕**,其餘給了而非該種類取預設,布林不轉換 | `test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs`,`test/unit-keySyntax.test.mjs` |
 | R11 | 測試要建目錄連結(junction／符號連結)者,經 `test/tools/dirLink.mjs`:Windows 沙箱之掛載資料夾內不能建,改於可建之位置;皆不能建即略過並寫明原因,不得靜默通過 | `test/unit-inputGuard.test.mjs`(`ckPic` 建 `fdTmp`) |
+| R12 | 測試清理之刪除一律經 `test/tools/rmTree.mjs`(遞迴、帶 `maxRetries`／`retryDelay`);R06 之 wsemi 統一版與刻意「非空即略過」者除外 | 盤點指令(`git grep -n --untracked "rmSync(" -- test`);全套 |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)
@@ -169,7 +170,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 **why**:原寫法以 `get(opt,k)`＋`ispint`／`isint` 判型而原值交用:`dx: '5'` 使 `r.cx + x + dx` 變字串串接而點到錯誤座標(160 → "1605"),`threshold: null` 當 0 使任何畫面通過而點擊,`withDrag: 'false'` 當真而拖曳,`numMax`／`repeat: Infinity` 形成無限輪詢與無限點擊.
 **規則**:
 1. opt 經 `getOptReader(tag, opt)` 讀:整數用 `rd.int(key, def, spec, desc)`;實數用 `isenum` 判定後 `Number(v)`(`ckPic` 之 `rdNum`;`waitPics` 之 `timeDelay` 另限 `use:'timer'`,保留小數);布林只收 true／false;不再以 `get(opt, …)`＋自寫判型.
-2. **拒絕類(dspec §11 K3 例外)**:判準＝該值直接決定不可收回之實體滑鼠鍵盤輸入之**是否、幾次、落在何處、送出什麼**,或寫入何處(改用預設會使實體輸入靜默錯置).給了而無效即拒絕(不取預設),且先於任何截圖、寫檔、滑鼠鍵盤動作;選填者之未給／`null`／`undefined` 取預設.現有:`ckPic` 之 `withClick`、`withDrag`、`threshold`(是否)、`x`、`y`、`width`、`height`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`(位置)、`fdTmp`(寫入目標);`waitPics` 之 `numMax`;腳本 `repeat`;`mouseClick` 之 `count`、`mouseScroll` 之 `amount`;`sendChar`／`sendString`／`sendCombo` 之內容(必須參數:字串或有限數字,其餘含 `undefined`、`null` 拒絕).opt 用 `rd.strict`／`rd.strictInt`(故其 opt 非一般物件亦拒);位置參數與腳本值判定後拋固定訊息.時間(`delay`、`timeDelay`)不屬此類.
+2. **拒絕類(dspec §11 K3 例外)**:判準＝該值直接決定不可收回之實體滑鼠鍵盤輸入之**是否、幾次、落在何處、送出什麼**,或寫入何處(改用預設會使實體輸入靜默錯置).給了而無效即拒絕(不取預設),且先於任何截圖、寫檔、滑鼠鍵盤動作;選填者之未給／`null`／`undefined` 取預設.現有:`ckPic` 之 `withClick`、`withDrag`、`threshold`(是否)、`x`、`y`、`width`、`height`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`(位置)、`fdTmp`(寫入目標)、`fdTar`、`modeCompare`(比對之對象與方式,決定是否點擊與落點;2026-12-11 mk906 由取預設改為拒絕);`waitPics` 之 `numMax`;腳本 `repeat`;`mouseClick` 之 `count`、`mouseScroll` 之 `amount`;`mouseClick`／`mouseDblClick` 之 `x`、`y`,`mouseDrag` 之 `x1`、`y1`、`x2`、`y2`,`mouseScroll` 之 `x`、`y`(必須之座標:wsemi `isenum` 判定、`Number()` 轉值後送出,其餘含 `undefined`、`null`、`''`、`NaN`、`±Infinity`、布林、BigInt 拒絕,訊息 `invalid <名>: must be a valid number`;mk906);`sendChar`／`sendString`／`sendCombo` 之內容(必須參數:字串或有限數字,其餘含 `undefined`、`null` 拒絕).opt 用 `rd.strict`／`rd.strictInt`(故其 opt 非一般物件亦拒);位置參數與腳本值判定後拋固定訊息.時間(`delay`、`timeDelay`)不屬此類.`waitPics`／`ckPics` 把整份 opt 轉傳 `ckPic`,其拒絕類鍵於第 1 輪之首次 `ckPic`(任何截圖之前)拒絕,錯誤原樣拋出.
 3. 全部 opt 讀取與檢測先於任何截圖、寫檔、滑鼠動作;腳本全部物件之 `repeat` 檢測完才開始點擊.
 4. 腳本(`runScp`)之數值非 opt:`repeat`、步驟 `x`／`y` 以 `iseint`,兩種 `delay` 以 `iseint(…,{use:'timer'})`,通過者一律 `cint` 轉值後使用;`x`／`y` 為必須值,無效拋錯.
 5. OpenCV 線寬上限 32767(超過 `rectangle`／`circle` 拋非 Error 值),`drawBorderWidth` 限 1~32767;`drawCircleRadius` 限正 int32.
@@ -182,7 +183,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | --- | --- | --- |
 | `ckPic` | `withClick`,`withDrag`(布林),`threshold`(有效數字),`fdTmp`(寫入目標) | 已套:拒絕類 |
 | `ckPic` | `x`,`y`(非負整數),`width`,`height`(正整數),`dx`,`dy`,`dx1`,`dy1`,`dx2`,`dy2`(有效數字) | 已套:拒絕類(位置) |
-| `ckPic` | `modeCompare`(列舉),`fdTar`(字串) | 已套:無效取預設.二者間接影響落點(比對方式、目標圖),**是否改為拒絕待裁示**(state) |
+| `ckPic` | `modeCompare`(只收 `'gray'`、`'color'`),`fdTar`(非空字串;資料夾存在與否之檢查照舊) | 已套:拒絕類(2026-12-11 mk906 依裁示改;`rd.strict`,未給／`null` 取預設) |
 | `waitPics` | `numMax`(非負安全整數;**不用** `use:'count'`——4294967295 以上之合法值會被改成預設) | 已套:拒絕類 |
 | `waitPics` | `timeDelay`(timer,可小數) | 已套:無效取預設(時間) |
 | `ckPics` | 整份 opt 轉傳 `ckPic`;固定停頓 1500ms 非 opt | 刻意不套(轉傳) |
@@ -191,9 +192,11 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `mousekey.init`,`screen.init` | `moukey`,`screenshot`(函數) | 已套 `isfun`、只讀一次(規則 7) |
 | `ensureBins` | 整份 opt 轉傳 wsemi `fsEnsureBins` | 已套:非一般物件拒收(規則 6) |
 | 帶預設值之位置參數 `mouseClick` 之 `count`、`mouseScroll` 之 `amount`(dspec K2 視同 opt 鍵) | 非負整數 | 已套:拒絕類 |
-| `mouseClick`／`mouseDrag` 之 `button`、`mouseScroll` 之 `direction` | 列舉 | 已套(原即拒絕未知值) |
+| `mouseClick`／`mouseDrag` 之 `button`、`mouseScroll` 之 `direction` | 列舉 | 已套(原即拒絕未知值);訊息含給定值(dspec K9,既有,低優先未改) |
 | `sendChar`,`sendString`,`sendCombo` 之內容(必須之位置參數) | 字串或有限數字 | 已套:拒絕類(內容) |
-| `mouse*` 之座標位置參數 `x`,`y`,`x1`~`y2` | 非鍵(必須之位置參數) | **未套,待裁示**:原值字串化交 AutoHotkey;空字串等可能被 AutoHotkey 當成未給而於目前游標處動作(未實跑驗證,見 state) |
+| `mouseClick`,`mouseDblClick`,`mouseScroll` 之 `x`,`y`;`mouseDrag` 之 `x1`~`y2` | 必須之位置參數:有效數字(含數字字串、小數、負數) | 已套:拒絕類(位置;2026-12-11 mk906 `toCoord`).座標先於 `count`、`button` 檢測;數字字串以 `Number()` 後之數值送出(如 `' 12 '`→`12`、`'1e1'`→`10`、`'-0'`→`0`),整數與標準寫法之字串送出內容不變 |
+| `runScp` 步驟之 `x`,`y` | 經 `iseint` 後再經 `mouseClick` 之座標檢測 | 已套(雙層);`runScp` 層訊息含給定值(既有,低優先未改) |
+| `ckPic` 算出之點擊／拖曳落點 | 由有效之偏移與區域算得(有限數) | 已套(經 `mouseClick`／`mouseDrag` 之座標檢測為第二道) |
 | `compare` 之 `scale`,`px`,`py`,`screen*` 之區域 | 非鍵 | 刻意不套(不送出實體輸入):`screen*` 由 sharp 拒收非整數,`scale` 由乘法隱式轉換(回傳之 `scale` 保留原型別) |
 | `getSettings`,`action` | 無 opt | — |
 
@@ -201,7 +204,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 語意差異:M1、M2 無;M3 與原 `split/trim/filter` 以 30 萬條隨機字串(含各種空白)對拍輸出全同;M4 `unlinkSync` 會刪除任何非資料夾之項目(含連結),`fsDeleteFile` 只刪一般檔案(暫存圖由截圖 exe 建立為一般檔案;若為連結則留下),失敗改回結果物件(仍忽略);M5 opt 只讀自有屬性、非一般物件視為未給;M7 `Infinity`、`'0x10'`、非安全整數不再接受;M8 寫檔失敗由離開碼 0 改為 1.
 **不改用(D)**:M9 `recScp` 之 `spawn` → wsemi `execCliSession`——對 AutoHotkey 視窗(`execCliSession` 固定 `windowsHide`)之影響須實跑程式驗證,本輪不啟動桌面程式,故不改(盤查 U5);`getSettings` 讀 JSON5(`fsReadJson` 只解嚴格 JSON);`waitPics` 輪詢(`waitFun` 之失敗通道與事件不同);`compare` 之 `instanceof Promise`(偵測第三方模組).
 **測試**:`unit-optValues`(不需桌面、瀏覽器與桌面程式;數值與布林之輸入矩陣、數字字串、`Infinity`／`'false'`、寫入目標拒絕、`runScp` 腳本數值、`recScp` 寫檔失敗以子行程斷言離開碼;`recScp` 之錄製行程以替身 `test/tools/stubRec.mjs` 取代);`unit-keySyntax`(分割與拒收訊息).
-`unit-inputGuard`(`count`／`amount` 與 `send*` 內容之輸入矩陣、`init` 只讀一次,於子行程 `test/tools/inputChild.mjs` 以假替身驗,子行程攔下 `execFile`／`spawn` 故不會落到真實 AutoHotkey;`ensureBins` 拒收;`ckPic` 建夾失敗與目錄連結).
+`unit-inputGuard`(`count`／`amount`、`mouse*` 座標(33 種值 × 4 函數之每個座標)與 `send*` 內容之輸入矩陣、`init` 只讀一次,於子行程 `test/tools/inputChild.mjs` 以假替身驗,子行程攔下 `execFile`／`spawn` 故不會落到真實 AutoHotkey;`ensureBins` 拒收;`ckPic` 建夾失敗與目錄連結).`api-ensureBins` 接線段(真實 AutoHotkey 接縫,`execFile` 換為記錄替身):座標之送出參數(數字字串轉值)與無效座標 0 次啟動.`unit-optValues`:`modeCompare`／`fdTar` 之正向對照與拒收、`waitPics`／`ckPics` 轉傳之拒收.
 **變異**(2026-12-04,80 項,鏡像根上改一處,全數擊殺):數值不轉型、改回原值、範圍放寬或收窄、預設值、門檻改含等號、拒絕類改回取預設、檢測改在點擊中途、`init` 讀兩次或收窄讀取範圍、`ensureBins` 不拒或原樣轉交、建夾不檢結果或不跟連結或先截圖、送出內容改回字串化或放寬／收窄、`recScp` 不檢結果、`keySyntax` 退回原寫法等.「只有 `threshold` 不經 `Number()`」為等價(比較運算子本即轉數值);現 `threshold` 與偏移量共用同一轉換,該變異由偏移量之案擊殺.
 **寫測試之限制**:`opencv-js` 之值物件轉換以 `for-in` 走訪,污染 `Object.prototype` 之案(驗「只讀自有屬性」)須先以替身取代 `compare.calcSimilarityAndDraw`;應被拒之路徑輸入須以夾具內之暫存夾為工作目錄執行.
 
@@ -216,6 +219,16 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 **盤點指令**(可重跑):`git grep -n --untracked -E "symlinkSync|symlink\(|junction" -- test ":!test/tools/dirLink.mjs"`(應無命中).站點全集:`unit-inputGuard` 之 `ckPic` 建 `fdTmp` 兩案.
 **驗證**(手動):主機直接跑(走首選夾);沙箱 `sbx-run … --cmd "npx mocha test/unit-inputGuard.test.mjs --timeout 180000"`(紀錄須見 `[dir-link] 首選夾不能建目錄連結` 而兩案通過).
 
+## R12 測試清理之刪除一律帶重試(2026-12-11,mk906 第 1045 項)
+
+**why**:Windows 負載下(防毒掃描、索引、剛結束之子行程仍持有檔案)遞迴刪除測試暫存夾偶發 `ENOTEMPTY`、`EBUSY`、`EPERM`,使與被測物無關之 `after` 或 `afterEach` 失敗;Node `fs.rmSync` 之 `maxRetries`／`retryDelay` 只在 `recursive: true` 時生效.
+**規則**:
+1. 測試(含 `test/tools/`)刪除暫存夾或暫存檔,一律經 `test/tools/rmTree.mjs` 之 `rmTree(路徑)`(`recursive`、`force`,`maxRetries: 10`、`retryDelay: 300`;常數 `RM_RETRY`),不直接呼叫 `fs.rmSync`.
+2. 夾內有目錄連結者,先以 `dirLink.mjs` 之 `close()` 拆除連結,才呼叫 `rmTree`(R11 規則 4).
+3. 刻意不套:R06 之 wsemi 統一版 `test/tools/loadTrial.mjs` 之 `rmSync`／`unlinkSync`(須與 wsemi 位元組全等,重試由 wsemi 統一修改,已入 feedback);只刪空夾之 `rmdirSync`(「非空即略過」包於 try/catch 者,`dirLink.mjs` 探測用之空夾,`unit-inputGuard` 夾具之「使夾不存在」);`dirLink.mjs` 拆連結之 `unlinkSync`／`rmdirSync`(不得跟進連結);單一檔案之 `unlinkSync`(`unit-screen` 包於 try/catch;`unit-runScp` 之腳本檔,其後即 `rmTree` 整夾).
+**盤點指令**(可重跑):`git grep -n --untracked "rmSync(" -- test`(應只命中 `test/tools/rmTree.mjs` 與 `test/tools/loadTrial.mjs`);`git grep -n --untracked -E "unlinkSync|rmdirSync" -- test`(命中者逐一屬規則 3 之刻意不套).
+**站點全集**(2026-12-11):改經 `rmTree` 者 40 處(`api-ensureBins` 7、`unit-binManifest` 3、`unit-ckPic` 4、`unit-mousekey` 3、`unit-pwInstall` 4、`binEnv` 2、`unit-inputGuard`／`unit-loadTrial`／`unit-npmPack`／`unit-optValues`／`unit-runScpTrace`／`unit-waitPics`／`unit-waitPicsTrace` 各 2、`dirLink`／`unit-compare`／`unit-runScp` 各 1);刻意不套如規則 3.
+
 ## 改動範圍 → 測試檔對照(規範:依輪次只跑受影響者)
 
 | 改動 | 測試檔 |
@@ -223,7 +236,8 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `src/ensureBins.mjs`,`bin/manifest.json`,`bin/*`,`toolg/genBinManifest.mjs` | `api-ensureBins`,`unit-binManifest`,`unit-npmPack` |
 | `.npmignore`,`.gitignore`,`.gitattributes`,`package.json`,新增/搬移套件根檔案 | `unit-binManifest`,`unit-npmPack` |
 | `src/ckPic.mjs`,`src/waitPics.mjs`,`src/runScp.mjs`,`src/compare.mjs`,`src/recScp.mjs` 之 opt／數值處理 | `unit-optValues`(R10,不需桌面,`--lock`);`src/keySyntax.mjs` 另跑 `unit-keySyntax` |
-| `src/mousekey.mjs`,`src/screen.mjs` 之 `init`／`count`／`amount`／送出內容,`src/ensureBins.mjs`,`src/ckPic.mjs` 之建夾 | `unit-inputGuard`(R10,不需桌面,`--lock`)＋`api-ensureBins` |
+| `src/mousekey.mjs`,`src/screen.mjs` 之 `init`／`count`／`amount`／座標／送出內容,`src/ensureBins.mjs`,`src/ckPic.mjs` 之建夾 | `unit-inputGuard`(R10,不需桌面,`--lock`)＋`api-ensureBins` |
+| `test/tools/rmTree.mjs`,測試之清理 | R12 盤點指令＋全套 |
 | `test/tools/dirLink.mjs` | `unit-inputGuard`(R11;主機＋沙箱各一次) |
 | `src/mousekey.mjs`,`src/screen.mjs`,`src/recScp.mjs`,`src/WMousekey.mjs` | 上列 + `unit-screen`(截圖,無視窗)+ `unit-keySyntax`;`unit-mousekey`,`unit-runScp`,`unit-ckPic`(實機段),`unit-waitPics`需可見Chrome與真實滑鼠,預設略過(R09),只在 `WMOUSEKEY_REAL_CHROME=1` 時跑,本機有人使用時不開;跑時須工作階段未鎖定、未中斷且使用者未在操作該畫面,視窗縮小可(須使用者端已設登錄),且測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)(見〈需真實桌面之測試之前置〉),一律`--lock-exclusive` |
 | `src/waitPics.mjs`,`src/runScp.mjs`,`src/ckPic.mjs` | `unit-waitPicsTrace`,`unit-runScpTrace`,`unit-ckPic`(替身段)(不需桌面,`--lock`) + 4個桌面測試檔之實機案(`WMOUSEKEY_REAL_CHROME=1`,`--lock-exclusive`) |

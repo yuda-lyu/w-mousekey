@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
+import { rmTree } from './rmTree.mjs'
 
 
 export const toolsDir = path.dirname(fileURLToPath(import.meta.url))
@@ -43,7 +44,7 @@ export function buildMirror(fdMirror) {
 //回傳restore函數: 還原環境變數並刪除該資料夾
 export function setBinEnv(tag) {
     let fdt = path.join(tmpRoot, tag)
-    fs.rmSync(fdt, { recursive: true, force: true })
+    rmTree(fdt)
     buildMirror(path.join(fdt, 'mirror'))
 
     let bk = {}
@@ -63,7 +64,7 @@ export function setBinEnv(tag) {
                 process.env[k] = bk[k]
             }
         }
-        fs.rmSync(fdt, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        rmTree(fdt)
         try {
             fs.rmdirSync(tmpRoot) //尚有其他測試之暫存時非空, 略過
         }

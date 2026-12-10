@@ -10,6 +10,7 @@ import ensureBins from '../src/ensureBins.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
 import { setBinEnv, toolsDir, repoDir } from './tools/binEnv.mjs'
 import { openDirLinks } from './tools/dirLink.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //實體輸入之守門: 決定送出幾次實體輸入之參數無效即拒絕(dspec〈輸入參數之檢測機制〉§11安全相關鍵、K2帶預設值之位置參數視同opt鍵、V5 null視為未給)、
 //init之函數每鍵只讀一次(V11)且讀取範圍不變、薄包裝ensureBins拒收非一般物件之opt(V4)、寫入目標夾建立失敗即中止於截圖之前(V17).
@@ -72,6 +73,88 @@ describe('mousekey與screen之init、count、amount', function () {
 
     it('mouseDblClick: 點擊次數2', function () {
         assert.deepStrictEqual(out.dbl, [['number:5', 'number:6', 'string:left', 'number:2']])
+    })
+
+    //座標之有效數值(標籤 → 應送出之數值): 整數、小數、負數、0照原值送出(修前修後相同之正向對照)
+    let coordNum = { '7': 7, '1.5': 1.5, '-3': -3, '0': 0, '-0': 0 }
+    //座標之數字字串(標籤 → 應送出之數值): 以轉換後之數值送出(K4)
+    let coordStr = { '\'7\'': 7, '\' 7 \'': 7, '\'1.5\'': 1.5, '\'-3\'': -3, '\'-0.5\'': -0.5, '\'1e2\'': 100, '\'+5\'': 5, '\'.5\'': 0.5 }
+    //座標之無效樣本: 未給(undefined)、null、空字串與空白、非數字字串、十六進位與千分位、溢位、NaN、±Infinity、布林(K5)、BigInt(K6)、物件、陣列、包裝物件、Symbol
+    let coordBad = ['undef', 'null', '\'\'', '\'  \'', '\'abc\'', '\'0x10\'', '\'1,234\'', '\'1e400\'', 'nan', 'inf', '-inf', '\'Infinity\'', 'true', 'false', 'bigint', '{}', '[]', '[7]', 'new Number', 'symbol']
+    let coordCases = [
+        ['mouseClick', ['x', 'y'], [10, 20], ['string:left', 'number:1']],
+        ['mouseDblClick', ['x', 'y'], [10, 20], ['string:left', 'number:2']],
+        ['mouseDrag', ['x1', 'y1', 'x2', 'y2'], [10, 20, 30, 40], ['string:left']],
+        ['mouseScroll', ['x', 'y'], [10, 20], ['string:up', 'number:3']],
+    ]
+
+    //pickCoords, 自子行程之結果取指定標籤之各案
+    let pickCoords = (fn, names, labels) => {
+        let r = {}
+        for (let name of names) {
+            r[name] = {}
+            for (let label of labels) {
+                r[name][label] = out.coords[fn][name][label]
+            }
+        }
+        return r
+    }
+
+    //expectSent, 各位置代入有效樣本時之應有結果: 只送出一次, 該位置為應送出之數值, 其餘座標照原值
+    let expectSent = (names, base, tail, good) => {
+        let r = {}
+        for (let [i, name] of names.entries()) {
+            r[name] = {}
+            for (let [label, n] of Object.entries(good)) {
+                let args = base.map((b) => `number:${b}`)
+                args[i] = `number:${n}`
+                r[name][label] = { error: null, args: [[...args, ...tail]] }
+            }
+        }
+        return r
+    }
+
+    it('座標之有效數值(整數、小數、負數、0): 照原值送出一次(正向對照)', function () {
+        for (let [fn, names, base, tail] of coordCases) {
+            //spec 主控裁示(第906項): 收小數、負數(多螢幕之座標可為負); 有效輸入之行為不變
+            assert.deepStrictEqual(pickCoords(fn, names, Object.keys(coordNum)), expectSent(names, base, tail, coordNum), fn)
+        }
+    })
+
+    it('座標之數字字串(含頭尾空白、科學記號、正號): 以轉換後之數值送出', function () {
+        for (let [fn, names, base, tail] of coordCases) {
+            //spec 主控裁示(第906項)、dspec K4: 數字字串一經判定即使用轉換後之數值
+            assert.deepStrictEqual(pickCoords(fn, names, Object.keys(coordStr)), expectSent(names, base, tail, coordStr), fn)
+        }
+    })
+
+    for (let [fn, names] of coordCases) {
+        it(`${fn}之座標: undefined、null、空字串、非數字字串、NaN、Infinity、布林、BigInt等拒絕, 不送出任何輸入`, function () {
+            let want = {}
+            for (let name of names) {
+                want[name] = {}
+                for (let label of coordBad) {
+                    want[name][label] = { error: `invalid ${name}: must be a valid number`, args: [] }
+                }
+            }
+            //spec 主控裁示(第906項): 座標為一般參數(dspec K2, 必給), 須為有效數字(N2), 否則拒絕; 布林不當數字(K5); BigInt無效(K6); 訊息固定、不含給定值(K9、V19)
+            assert.deepStrictEqual(pickCoords(fn, names, coordBad), want)
+        })
+    }
+
+    it('座標之樣本全集皆已分類(有效數值、數字字串、無效)', function () {
+        //測試自身之前提: 子行程所代入之樣本與上列三類一一對應, 免得新增樣本未被斷言
+        let all = [...Object.keys(coordNum), ...Object.keys(coordStr), ...coordBad].sort()
+        for (let [fn, names] of coordCases) {
+            for (let name of names) {
+                assert.deepStrictEqual(Object.keys(out.coords[fn][name]).sort(), all, `${fn}.${name}`)
+            }
+        }
+    })
+
+    it('座標無效之失敗通道: 回傳之Promise reject, 不同步拋錯', function () {
+        //spec dspec §5.1: 回傳Promise者reject
+        assert.strictEqual(out.coordChannel, 'rejected')
     })
 
     it('init讀取範圍不變: 繼承屬性與類別原型方法上之替身照舊採用', function () {
@@ -166,7 +249,7 @@ describe('ckPic建立fdTmp之結果', function () {
 
     before(async function () {
         await ensureImages()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(picDir, { recursive: true })
         fs.copyFileSync(path.join(imgsDir, 'target.png'), path.join(picDir, 'target.png'))
         links = openDirLinks(dir)
@@ -190,7 +273,7 @@ describe('ckPic建立fdTmp之結果', function () {
         mk.mouseClick = orig.mouseClick
         //先逐一拆除目錄連結, 再遞迴刪除
         if (links) links.close()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }

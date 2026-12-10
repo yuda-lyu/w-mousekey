@@ -8,6 +8,7 @@ import mk from '../src/mousekey.mjs'
 import waitPics from '../src/waitPics.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
 import { makeRecorder, flush } from './tools/traceRecorder.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //waitPics之輪詢行為與opt.onTrace: 螢幕截圖(sc.screenSave)與滑鼠(mk.mouseClick)以測試替身供給/記錄, 其餘(ckPic、影像比對)走真實實作;
 //以onTrace事件(而非固定延時)同步, 等待間隔(opt.timeDelay)為規格者以假時鐘驗證; 不需桌面與執行檔
@@ -29,7 +30,7 @@ describe('waitPics - onTrace', function () {
 
     before(async function () {
         await ensureImages()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(picDir, { recursive: true })
         fs.mkdirSync(tmpDir, { recursive: true })
         fs.copyFileSync(path.join(imgsDir, 'target.png'), path.join(picDir, 'target.png'))
@@ -55,7 +56,7 @@ describe('waitPics - onTrace', function () {
         sc.screenSave = orig.screenSave
         mk.mouseClick = orig.mouseClick
         mock.timers.reset()
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         try {
             fs.rmdirSync(path.join(testDir, '_tmp'))
         }

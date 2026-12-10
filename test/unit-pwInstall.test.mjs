@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url'
 import wpw from 'w-playwright'
 import { PW_INSTALL_BUDGET_MS, OFFLINE_AT_LOAD, isOffline, createPwBrowserTool } from './tools/pwInstall.mjs'
 import { tmpRoot } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 const testDir = path.dirname(fileURLToPath(import.meta.url))
 const childFile = path.join(testDir, 'tools', 'pwInstallChild.mjs')
@@ -120,7 +121,7 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
     this.timeout(180000)
 
     after(function () {
-        fs.rmSync(fdWork, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+        rmTree(fdWork)
         try {
             fs.rmdirSync(tmpRoot) //尚有其他測試之暫存時非空, 略過
         }
@@ -425,7 +426,7 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
     it('PI-8 真路徑(不用替身): 空瀏覽器夾+不通之下載主機+非離線 → 取得失敗即拋錯而非略過, 瀏覽器夾無任何完成之安裝產物', async function () {
         //spec: ②取得失敗(下載主機不通+空夾)⇒失敗而非略過; 子行程以真w-playwright, 不連外網(下載主機為本機已關閉之埠), 不動使用者層級之瀏覽器快取
         let dir = path.join(fdWork, 'pw-empty-fail')
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(dir, { recursive: true })
         let host = `http://127.0.0.1:${await freePort()}`
         let env = cleanEnv({ PLAYWRIGHT_BROWSERS_PATH: dir, PLAYWRIGHT_DOWNLOAD_HOST: host, PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST: host })
@@ -445,7 +446,7 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
         //spec: ②只有明確之離線環境才允許略過(0、false不是離線宣告)
         for (let v of ['0', 'false']) {
             let dir = path.join(fdWork, `pw-empty-off${v}`)
-            fs.rmSync(dir, { recursive: true, force: true })
+            rmTree(dir)
             fs.mkdirSync(dir, { recursive: true })
             let host = `http://127.0.0.1:${await freePort()}`
             let env = cleanEnv({ PLAYWRIGHT_BROWSERS_PATH: dir, PLAYWRIGHT_DOWNLOAD_HOST: host, PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST: host, W_BIN_OFFLINE: v })
@@ -458,7 +459,7 @@ describe('R08: 受管瀏覽器之集中取得(時限對齊安裝預算, 失敗�
     it('PI-9 真路徑(不用替身): 同PI-8但宣告離線(W_BIN_OFFLINE=1) → 回略過原因而非拋錯', async function () {
         //spec: ②只有明確離線環境才允許略過; 略過時輸出原因(子行程之stdout須含之)
         let dir = path.join(fdWork, 'pw-empty-offline')
-        fs.rmSync(dir, { recursive: true, force: true })
+        rmTree(dir)
         fs.mkdirSync(dir, { recursive: true })
         let host = `http://127.0.0.1:${await freePort()}`
         let env = cleanEnv({ PLAYWRIGHT_BROWSERS_PATH: dir, PLAYWRIGHT_DOWNLOAD_HOST: host, PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST: host, W_BIN_OFFLINE: '1' })

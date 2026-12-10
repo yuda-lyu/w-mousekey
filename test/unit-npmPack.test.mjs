@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { spawnSync } from 'child_process'
 import { repoDir, testDir } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 //規格: 外部執行檔之存放下載校驗與離線 S1(執行檔不入包, bin/下只有manifest.json入包; 任務書範圍1)
 //規格: 自有套件之npm發布範圍(dspec) 原則1(npm包=git版控內容, sgud/,docs/,test/,toolg/ 皆隨包), 原則2第1條(只有外部執行檔與其附屬才排除), 原則3(.npmignore首段抄.gitignore), 原則4(sgud/,src/,dist/,README.md,LICENSE,package.json,test/tools/ 一律不排除)
@@ -96,7 +97,7 @@ describe('npm pack: 包內容', function () {
     //以repo的.npmignore套在自建夾具上: 驗證樣式對「日後新增、命名不同」的檔案也有效, 不只對目前的檔案清單
     it('P9 .npmignore套在夾具: 僅外部執行檔與其附屬(bin/除manifest.json, 各處禁入副檔名含大寫)及.gitignore所列(CLAUDE*.md,tmp,.env,test/_tmp)被排除; sgud,docs(含docs/dist),test(含test/tools),toolg,g*.mjs,pic,script*,開發設定檔,src/get*.mjs,dist,README,bin/manifest.json保留(npm發布範圍 原則1,原則3,原則4)', function () {
         let fd = path.join(testDir, '_tmp', 'npmPack', String(process.pid))
-        fs.rmSync(fd, { recursive: true, force: true })
+        rmTree(fd)
         let put = (rel, text = 'x') => {
             fs.mkdirSync(path.dirname(path.join(fd, rel)), { recursive: true })
             fs.writeFileSync(path.join(fd, rel), text)
@@ -125,7 +126,7 @@ describe('npm pack: 包內容', function () {
             assert.deepStrictEqual(got, [...kept].sort())
         }
         finally {
-            fs.rmSync(fd, { recursive: true, force: true })
+            rmTree(fd)
             try {
                 fs.rmdirSync(path.join(testDir, '_tmp', 'npmPack'))
                 fs.rmdirSync(path.join(testDir, '_tmp'))

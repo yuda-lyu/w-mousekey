@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'child_process'
 import fsGetBinManifestEntry from 'wsemi/src/fsGetBinManifestEntry.mjs'
 import fsEnsureBins from 'wsemi/src/fsEnsureBins.mjs'
 import { repoDir, tmpRoot, AHK_EXE, AHK_SCRIPTS, SCREEN_EXE } from './tools/binEnv.mjs'
+import { rmTree } from './tools/rmTree.mjs'
 
 
 let fp = (...a) => path.join(repoDir, ...a)
@@ -25,7 +26,7 @@ describe(`bin/manifest.json`, function() {
     }
 
     after(function() {
-        fs.rmSync(fdt, { recursive: true, force: true })
+        rmTree(fdt)
         try {
             fs.rmdirSync(tmpRoot) //尚有其他測試之暫存時非空, 略過
         }
@@ -155,9 +156,9 @@ describe(`bin/manifest.json`, function() {
         }
         finally {
             for (let d of decoys) {
-                fs.rmSync(d, { force: true })
+                rmTree(d)
             }
-            fs.rmSync(fp('bin-cache', 'decoy-sha256'), { recursive: true, force: true })
+            rmTree(fp('bin-cache', 'decoy-sha256'))
             try {
                 fs.rmdirSync(fp('bin-cache')) //若原本就有快取則非空, 略過
             }
