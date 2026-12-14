@@ -108,6 +108,82 @@ describe('keySyntax.xdotoolToAhk', function () {
         }
     })
 
+    it('未知多字元主鍵只收英數與底線(MK9): 其餘拒絕, 訊息固定且不含給定值', function () {
+        //spec MK9: 主鍵不在表內時會以{name}包進AutoHotkey之Send語法, 空白(如'Enter 1000'為連按1000次)、大括號、非ASCII等進入大括號即成為語法而非鍵名; 包裝前限白名單^[A-Za-z0-9_]+$
+        let msg = 'xdotoolToAhk: invalid input: must be a key name of letters, digits and underscores'
+        let bads = [
+            'Enter 1000', 'a b', 'Page Up', 'Num Lock', //空白(連按次數與雙詞)
+            '{}', '{a}', 'a}', '}{', 'ab{', //大括號
+            'ab;', ';ab', '%ab', 'a%b', //分號、百分號
+            'Foo-Bar', 'a.b', 'a,b', 'a/b', 'a\\b', 'a^b', 'a!b', 'a#b', //標點與AutoHotkey修飾符號
+            '中文', '😀', 'Ab中', 'ñö', //非ASCII(含補充平面,length為2)
+            'a\0b', 'a\nb', 'a\tb', //NUL與內部換行、定位
+            'Down{Down 100}', //另一種大括號夾帶
+        ]
+        for (let v of bads) {
+            assert.throws(() => ks.xdotoolToAhk(v), { message: msg }, JSON.stringify(v))
+            assert.throws(() => ks.xdotoolToAhk(`ctrl+shift+${v}`), { message: msg }, `ctrl+shift+${JSON.stringify(v)}`)
+        }
+        //訊息不含給定值(K9)
+        let err = null
+        try {
+            ks.xdotoolToAhk('ctrl+SECRET99 1000')
+        }
+        catch (e) {
+            err = e
+        }
+        assert.ok(err instanceof Error && err.message === msg && !err.message.includes('SECRET99'), '訊息不得含給定值')
+    })
+
+    it('未知多字元主鍵(英數與底線)仍照舊包進大括號(MK9正向對照: 既有合法組合之輸出不變)', function () {
+        //spec: AutoHotkey之鍵名只含英數與底線, 白名單不得擋到之; 以下為不在SPECIALS表內而經此分支輸出者
+        for (let k of ['Numpad0', 'NumpadAdd', 'NumpadEnter', 'Browser_Back', 'Volume_Up', 'Media_Play_Pause', 'AppsKey', 'LWin', 'RAlt', 'vk41', 'sc01E', 'F25', 'ctrl', 'shift', 'XF86AudioPlay', 'a1', 'A_B_9', 'ab']) {
+            assert.strictEqual(ks.xdotoolToAhk(k), `{${k}}`, k)
+            assert.strictEqual(ks.xdotoolToAhk(`ctrl+alt+${k}`), `^!{${k}}`, `ctrl+alt+${k}`)
+        }
+        //主鍵前後之空白先去除(分割後各段去頭尾空白), 不影響白名單判定
+        assert.strictEqual(ks.xdotoolToAhk('ctrl+ Numpad0 '), '^{Numpad0}')
+    })
+
+    it('經keyAlias正規化後之按鍵名稱(特殊鍵名)輸出不變(MK9正向對照)', function () {
+        //spec: 下游(w-screenctl之keyAlias.normalizeKey)輸出之特殊鍵名為X11 keysym標準寫法(Return、BackSpace、Page_Up、Caps_Lock等), 查表之結果不得因白名單改變
+        let want = [
+            ['Return', '{Enter}'],
+            ['Escape', '{Escape}'],
+            ['BackSpace', '{Backspace}'],
+            ['Delete', '{Delete}'],
+            ['Insert', '{Insert}'],
+            ['Tab', '{Tab}'],
+            ['Home', '{Home}'],
+            ['End', '{End}'],
+            ['Page_Up', '{PgUp}'],
+            ['Page_Down', '{PgDn}'],
+            ['Up', '{Up}'],
+            ['Down', '{Down}'],
+            ['Left', '{Left}'],
+            ['Right', '{Right}'],
+            ['space', '{Space}'],
+            ['Caps_Lock', '{CapsLock}'],
+            ['Num_Lock', '{NumLock}'],
+            ['Print', '{PrintScreen}'],
+            ['Pause', '{Pause}'],
+        ]
+        for (let [k, v] of want) {
+            assert.strictEqual(ks.xdotoolToAhk(k), v, k)
+            assert.strictEqual(ks.xdotoolToAhk(`ctrl+${k}`), `^${v}`, `ctrl+${k}`)
+        }
+        for (let i = 1; i <= 24; i++) {
+            assert.strictEqual(ks.xdotoolToAhk(`F${i}`), `{F${i}}`, `F${i}`)
+        }
+    })
+
+    it('單一字元主鍵不受白名單影響(MK9: 白名單只管包進大括號之名稱), 標點照原樣輸出', function () {
+        //spec: 單一字元主鍵直接輸出; 'ctrl+;'、'ctrl+/'等標點組合為正當輸入, 不得被拒絕
+        for (let k of [';', ',', '.', '/', '[', ']', '-', '=', '\'', '`', '\\', '%', '0', 'z', 'Q']) {
+            assert.strictEqual(ks.xdotoolToAhk(`ctrl+${k}`), `^${k}`, k)
+        }
+    })
+
     it('修飾鍵與特殊鍵之自有屬性仍照舊採用(MK2正向對照)', function () {
         assert.strictEqual(ks.xdotoolToAhk('Ctrl+Alt+Delete'), '^!{Delete}')
         assert.strictEqual(ks.xdotoolToAhk('SUPER+Page_Down'), '#{PgDn}')

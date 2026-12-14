@@ -33,7 +33,7 @@ let isUsableFolder = (fd) => {
 /**
  * 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳
  *
- * 整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕。拒絕之訊息不含給定值
+ * 整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕。拒絕之訊息不含給定值(含資料夾或圖檔不存在之拒絕：固定為`invalid opt.fdTar: must be an existing folder`、`invalid name: must be the name of an existing png file in opt.fdTar`，不回顯路徑與名稱)
  *
  * name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與<>:"|?*、尾端非點或空白、不為Windows保留裝置名)，否則拒絕，先於opt之讀取、截圖與寫檔
  *
@@ -96,9 +96,9 @@ let ckPic = async(name, opt = {}) => {
     let dx2 = rd.strictNum('dx2', 0, undefined, 'a valid number')
     let dy2 = rd.strictNum('dy2', 0, undefined, 'a valid number')
 
-    //check fdTar
+    //check fdTar, 訊息為固定詞彙且不含給定之路徑(dspec K9、V19)
     if (!fsIsFolder(fdTar)) {
-        throw new Error(`opt.fdTar[${fdTar}] is not a folder`)
+        throw new Error('invalid opt.fdTar: must be an existing folder')
     }
 
     //check fdTmp, 建夾失敗即中止(先於截圖); 指向資料夾之目錄連結照舊可用
@@ -112,10 +112,10 @@ let ckPic = async(name, opt = {}) => {
         useToGray = false
     }
 
-    //fpTar
+    //fpTar, 訊息為固定詞彙且不含給定之名稱與路徑(dspec K9、V19)
     let fpTar = `${fdTar}/${name}.png`
     if (!fsIsFile(fpTar)) {
-        throw new Error(`fpTar[${fpTar}] is not a file`)
+        throw new Error('invalid name: must be the name of an existing png file in opt.fdTar')
     }
 
     //fpAll, fpDet

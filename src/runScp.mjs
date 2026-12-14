@@ -19,13 +19,15 @@ let loadScript = async (fp) => {
     let j = fs.readFileSync(fp, 'utf8')
     let data = JSON5.parse(j)
 
+    //單一腳本物件視為只有一個腳本物件之陣列
     if (isobj(data)) {
         data = [data]
     }
 
-    //非陣列或空陣列為無內容(isearr把[null]、['']當空陣列而靜默略過, [null,null]卻通過, 不得作為資料陣列之判定, dspec A1), 元素之檢測見getRepeat
-    if (!isarr1(data)) {
-        return []
+    //頂層須為物件或陣列(dspec A1、K2), 其餘(null、數字、字串、布林)為無效之腳本內容, 不與無內容混為一談(原只印無內容而靜默返回); 空陣列為明載之無內容(isarr1為假)
+    //不用isearr(把[null]、['']當空陣列而靜默略過, [null,null]卻通過, 不得作為資料陣列之判定, dspec A1), 元素之檢測見getScript
+    if (!isarr(data)) {
+        throw new Error('invalid script: must be an object or an array of objects')
     }
 
     return data
@@ -47,22 +49,74 @@ let getRepeat = (sp, ii) => {
     return cint(repeat)
 }
 
-let runSps = async (sps, repeats, trace) => {
+//getDelay, 等待毫秒數: 非0~2147483647之整數(含Infinity、未給)取0(dspec K3: 非預期之輸入視為未給, 不決定是否或何處點擊)
+let getDelay = (v) => {
+    if (!iseint(v, { use: 'timer' })) {
+        return 0
+    }
+    return cint(v)
+}
 
-    let n = size(sps)
-    for (let ii = 0; ii < sps.length; ii++) {
+//getStep, 單一步驟之檢測與解讀, 回傳步驟之快照{ x, y, delay }: 預檢(動作前)與執行共用此判定, 執行時使用預檢所得之值而不再讀取或重新判定(dspec K4、V11)
+//x、y須為安全整數(收數字字串), 訊息以腳本與步驟之序號定位且不含給定值(dspec K9)
+let getStep = (st, ii, j) => {
+    let x = get(st, 'x')
+    if (!iseint(x)) {
+        throw new Error(`invalid script[${ii}].steps[${j}].x: must be a safe integer`)
+    }
 
-        let sp = sps[ii]
+    let y = get(st, 'y')
+    if (!iseint(y)) {
+        throw new Error(`invalid script[${ii}].steps[${j}].y: must be a safe integer`)
+    }
+
+    return {
+        x: cint(x),
+        y: cint(y),
+        delay: getDelay(get(st, 'delay')),
+    }
+}
+
+//getScript, 單一腳本物件之檢測與解讀, 回傳腳本之快照{ repeat, delay, steps }
+//steps決定是否點擊與點在何處: 缺鍵、null取空陣列(無步驟), 給了而非陣列即拒絕(dspec K3之例外、A1; 原視為空而靜默略過, 如把單一步驟誤寫成物件{x,y}, 腳本照常完成卻一次也沒點擊)
+let getScript = (sp, ii) => {
+    let repeat = getRepeat(sp, ii)
+
+    let steps = get(sp, 'steps')
+    if (steps === undefined || steps === null) {
+        steps = []
+    }
+    if (!isarr(steps)) {
+        throw new Error(`invalid script[${ii}].steps: must be an array`)
+    }
+
+    //每個步驟逐一檢測(含空洞, 視為undefined而無效)
+    let sts = []
+    for (let j = 0; j < steps.length; j++) {
+        sts.push(getStep(steps[j], ii, j))
+    }
+
+    return {
+        repeat,
+        delay: getDelay(get(sp, 'delay')),
+        steps: sts,
+    }
+}
+
+//runSps, 依序執行腳本之快照: 全部腳本與步驟已於動作前檢測完(getScript), 此處不再判定輸入之有效性, 只執行
+let runSps = async (scripts, trace) => {
+
+    let n = size(scripts)
+    for (let ii = 0; ii < scripts.length; ii++) {
+
+        let sp = scripts[ii]
         // console.log('sp', sp)
 
-        let repeat = repeats[ii]
+        let repeat = sp.repeat
 
         let inf = repeat < 0
 
-        let steps = get(sp, 'steps', [])
-        if (!isarr(steps)) {
-            steps = []
-        }
+        let steps = sp.steps
 
         if (steps.length === 0) {
             continue
@@ -78,24 +132,9 @@ let runSps = async (sps, repeats, trace) => {
 
                 try {
 
-                    //x、y, 訊息以位置定位且不含給定值(dspec K9)
-                    let x = get(st, 'x')
-                    if (!iseint(x)) {
-                        throw new Error(`invalid script[${ii}].steps[${j}].x: must be a safe integer`)
-                    }
-                    x = cint(x)
-
-                    let y = get(st, 'y')
-                    if (!iseint(y)) {
-                        throw new Error(`invalid script[${ii}].steps[${j}].y: must be a safe integer`)
-                    }
-                    y = cint(y)
-
-                    let timeDelaySt = get(st, 'delay')
-                    if (!iseint(timeDelaySt, { use: 'timer' })) {
-                        timeDelaySt = 0
-                    }
-                    timeDelaySt = cint(timeDelaySt)
+                    let x = st.x
+                    let y = st.y
+                    let timeDelaySt = st.delay
 
                     console.log(`sp(${ii + 1}/${n}) rp(${i + 1}/${inf ? 'inf' : repeat}) step(${j + 1}/${nj}) clicking at (${x}, ${y})`)
                     if (trace) {
@@ -123,11 +162,7 @@ let runSps = async (sps, repeats, trace) => {
                 j++
             })
 
-            let timeDelay = get(sp, 'delay', 0)
-            if (!iseint(timeDelay, { use: 'timer' })) {
-                timeDelay = 0
-            }
-            timeDelay = cint(timeDelay)
+            let timeDelay = sp.delay
 
             //執行delay
             if (timeDelay > 0) {
@@ -152,12 +187,12 @@ let runSps = async (sps, repeats, trace) => {
 /**
  * 讀取腳本檔並依序執行滑鼠點擊步驟
  *
- * 腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列(空陣列為無內容；陣列之元素須皆為物件，否則拒絕)，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕，全部腳本物件檢測完才開始點擊)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為安全整數，否則拋錯；訊息以腳本與步驟之序號定位，不含給定值)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設
+ * 腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列(空陣列為無內容；頂層為其他型別(null、數字、字串、布林)或陣列之元素不為物件，皆拒絕)，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列，缺鍵或null為無步驟，給了而非陣列即拒絕)，步驟含x、y(螢幕座標，須為安全整數，否則拒絕)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；全部腳本物件與步驟皆檢測完才開始任何點擊(實體點擊不可收回)，訊息以腳本與步驟之序號(從0起)定位，不含給定值；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設
  *
  * @param {String} inputFile 輸入腳本檔路徑
  * @param {Object} [opt={}] 輸入設定物件，預設{}
- * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；sp為腳本物件序號、rp為重複次序、step為步驟序號，皆從1起算；type為'empty'時為腳本無內容而即將返回，'start'時為即將開始執行(含nSp為腳本物件數量)，'step'時為即將點擊(含sp、rp、step、x、y)，'stepWait'時為點擊後即將等待步驟延遲(含sp、rp、step、ms，僅ms大於0時)，'repeatWait'時為該次重複之步驟皆完成而即將等待重複延遲(含sp、rp、ms，僅ms大於0時)，'repeat'時為該次重複(含其延遲)完成(含sp、rp)，'error'時為步驟拋錯而即將向外拋出(含sp、rp、step)，'finish'時為全部執行完畢而即將返回；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響執行與結果，預設null
- * @returns {Promise} 回傳Promise，resolve代表執行完畢(repeat為負數時永不resolve)
+ * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；sp為腳本物件序號、rp為重複次序、step為步驟序號，皆從1起算；type為'empty'時為腳本無內容而即將返回，'start'時為即將開始執行(含nSp為腳本物件數量)，'step'時為即將點擊(含sp、rp、step、x、y)，'stepWait'時為點擊後即將等待步驟延遲(含sp、rp、step、ms，僅ms大於0時)，'repeatWait'時為該次重複之步驟皆完成而即將等待重複延遲(含sp、rp、ms，僅ms大於0時)，'repeat'時為該次重複(含其延遲)完成(含sp、rp)，'error'時為步驟之點擊拋錯而即將向外拋出(含sp、rp、step；腳本內容之檢測先於任何事件，無效時直接拒絕而不發事件)，'finish'時為全部執行完畢而即將返回；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響執行與結果，預設null
+ * @returns {Promise} 回傳Promise，resolve代表執行完畢(repeat為負數時永不resolve)；腳本檔無法讀取或解析、腳本內容無效時reject，先於任何點擊
  */
 let runScp = async (inputFile, opt = {}) => {
 
@@ -174,14 +209,14 @@ let runScp = async (inputFile, opt = {}) => {
         return
     }
 
-    //全部腳本物件之repeat先檢測完, 才開始任何點擊
-    let repeats = sps.map(getRepeat)
+    //全部腳本物件與步驟先檢測完, 才開始任何點擊
+    let scripts = sps.map(getScript)
 
     console.log(`running...(Press Ctrl+C to abort.)`)
     if (trace) {
-        trace('start', { nSp: size(sps) })
+        trace('start', { nSp: size(scripts) })
     }
-    await runSps(sps, repeats, trace)
+    await runSps(scripts, trace)
 
     console.log('finish')
     if (trace) {

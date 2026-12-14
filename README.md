@@ -120,7 +120,7 @@ await runScp('./script.json', { onTrace: (e) => console.log(e.type) })
 
 - 事件為凍結物件 `{ type, ... }`,其餘欄位皆為原始值;回調同步呼叫、不帶接收者(`this` 為 `undefined`),其拋錯與回傳值(含 rejection)一律忽略,不影響被觀察函數之執行與結果;未傳或非函數時行為與未支援前相同.
 - `waitPics` 之 `type`:`round`(即將進行第 `i` 輪)、`check`(一張圖辨識完,含 `name`、`ok`)、`wait`(該輪皆失敗,即將等待 `timeDelay`)、`found`(辨識成功)、`giveUp`(全部輪數皆失敗)、`error`(`ckPic` 拋錯,隨後原樣向外拋出).
-- `runScp` 之 `type`:`empty`、`start`、`step`(即將點擊,含 `sp`、`rp`、`step`、`x`、`y`)、`stepWait`、`repeatWait`、`repeat`、`error`、`finish`.
+- `runScp` 之 `type`:`empty`、`start`、`step`(即將點擊,含 `sp`、`rp`、`step`、`x`、`y`)、`stepWait`、`repeatWait`、`repeat`、`error`(步驟之點擊拋錯;腳本內容無效時於任何事件之前直接 reject,不發事件)、`finish`.
 - 各 `type` 之完整欄位見 `src/waitPics.mjs`、`src/runScp.mjs` 之 JSDoc.`runScp` 新增第二參數 `opt`(選用),原 `runScp(inputFile)` 之呼叫不變.
 - 兩者皆經 wsemi 之 `getTrace`(`wsemi/src/getTrace.mjs`,需 wsemi >= 1.9.31)取得回調.
 
@@ -216,7 +216,7 @@ catch (err) {
 | `ckPic`(`ckPics`、`waitPics` 經之) | `withClick`、`withDrag` | `true`、`false` | 依真假值:`'false'` 會點擊、拖曳;`0`、`null` 不點擊(`null` 現取預設 `true`,要不點擊請給 `false`) |
 | 同上 | `threshold` | -1 至 1 之有效數字(收數字字串;相似度之值域,灰階為 -1 至 1、彩色為 0 至 1) | `null` 當 0(相似度大於 0 即點擊);非數字字串永不通過;範圍外之值恆通過(如 `-5`)或恆不通過(如誤用百分比之 `90`) |
 | 同上 | `fdTmp`(截圖寫入夾) | 非空、非純空白(含全形空白)且不含 NUL 之字串 | 非字串或空字串改用 `./_tmp`;純空白、含 NUL 者照用(於工作目錄下建出名稱為空白之資料夾,或於建夾時才失敗) |
-| 同上 | `fdTar`(目標圖所在夾,決定比對之對象) | 非空、非純空白且不含 NUL 之字串(資料夾不存在照舊拒絕) | 非字串或空字串改用 `./pic`(工作目錄下另有 `./pic` 時以另一批範本比對而點擊);純空白、含 NUL 者照用 |
+| 同上 | `fdTar`(目標圖所在夾,決定比對之對象) | 非空、非純空白且不含 NUL 之字串(資料夾不存在照舊拒絕,訊息改為固定詞彙,見下節) | 非字串或空字串改用 `./pic`(工作目錄下另有 `./pic` 時以另一批範本比對而點擊);純空白、含 NUL 者照用 |
 | 同上 | `modeCompare`(比對方式) | `'gray'`、`'color'` | 其餘值(含 `'Color'`、`'GRAY'`)改用灰階(可能點到同形異色之目標) |
 | `waitPics` | `numMax` | 非負安全整數(收數字字串);**`Infinity` 不再代表無限** | `Infinity` 輪詢到找到為止;`'abc'` 為 0 輪 |
 | `runScp` 之腳本 | `repeat` | 安全整數,負數代表無限重複;**`Infinity` 不再代表無限** | 非整數取 1 照樣點擊;全部腳本物件現於任何點擊前檢測完 |
@@ -245,7 +245,10 @@ catch (err) {
 - **圖檔名稱**:`ckPic` 之 `name`、`waitPics`／`ckPics` 之 `names`(單一字串,或非空陣列且每個元素)須為單一路徑段之非空字串(不含路徑分隔字元、不為 `.`／`..`、不含控制字元與 `<>:"|?*`、尾端非點或空白、非 Windows 保留裝置名),否則於入口 reject(固定訊息 `invalid name: …`、`invalid names[<序號>]: …`、`invalid names: …`,不含給定值),先於任何輪次、截圖、寫檔與點擊.名稱組成 `{fdTar}/{name}.png` 與 `{fdTmp}/{name}.all.png`,原 `'../x'`、`'../pic/target'` 可使產物寫到 `fdTmp` 之外.`waitPics` 之 `names` 為非陣列(數字、物件、`Set` 等)者,原空轉 `numMax` 輪(預設約 90 秒)後回傳 `false`,現於入口 reject;`ckPics([])` 原回傳 `undefined`,現 reject.陣列與元素之判定同 wsemi `chkValues`(空洞、`[null]`、存取器元素、不可讀之陣列皆拒絕),檢測後使用其快照,其後改寫陣列不影響該次呼叫.
 - **`recScp(fp)`**:`fp` 須為可寫入之檔案路徑(非空字串、不含 NUL、非根或磁碟機代號、非以路徑分隔字元結尾、非 `.`／`..`、不為既有之資料夾),無效即 reject(`invalid fp: …`),先於取得執行檔、啟動錄製與錄製(原錄完才於寫檔失敗而錄製內容全失).錄製行程無法啟動(執行檔不存在、無權限)或於 Ctrl+C 之前即結束時,原 `'error'` 事件無人處理使行程崩潰、提前結束則無聲掛住;現 reject 固定詞彙 `recScp: failed to start the recording process (<錯誤碼>)`、`recScp: the recording process exited before the recording was stopped (code <離開碼>|signal <訊號>)`(不含原生錯誤之文字與路徑),不寫檔.
 - **`keySyntax.xdotoolToAhk`**:空段(`'ctrl+'`、`'ctrl+ +a'`、`'ctrl++v+'`)原被略過而悄悄改成別的按鍵,現拒絕(`xdotoolToAhk: invalid input: must be keys joined by '+' without empty segments`);修飾鍵與特殊鍵之查表只認自有屬性(原 `'constructor+v'` 取到 `Object.prototype` 之函數而繞過修飾鍵檢查,`'constructor'` 之輸出為函式原始碼字串);訊息為固定詞彙(`xdotoolToAhk: unknown modifier`,原回顯修飾鍵名稱).
-- **腳本(`runScp`)**:頂層為陣列者,每個元素須為一般物件,否則拒絕(`invalid script[<序號>]: must be an object`,先於任何點擊;原 `[null]` 被當成空陣列而靜默略過、`[null, null]` 卻通過並空跑);空陣列與非陣列非物件之內容仍為無內容(`no content found or empty script.`).
+- **腳本(`runScp`)**:頂層為陣列者,每個元素須為一般物件,否則拒絕(`invalid script[<序號>]: must be an object`,先於任何點擊;原 `[null]` 被當成空陣列而靜默略過、`[null, null]` 卻通過並空跑).頂層只收單一腳本物件、腳本物件陣列;**空陣列為明載之無內容**(`no content found or empty script.`,`onTrace` 收到 `empty`),其餘頂層內容(`null`、數字、字串、布林)原同樣印無內容而靜默返回,現拒絕(`invalid script: must be an object or an array of objects`).
+- **腳本之步驟(`runScp`)**:`steps` 缺鍵或 `null` 為無步驟(照舊),給了而非陣列(物件、字串、數字、布林)原視為空而靜默略過(如把單一步驟誤寫成物件 `{ x, y }`,腳本照常「完成」卻一次也沒點擊),現拒絕(`invalid script[<序號>].steps: must be an array`).**全部腳本物件與全部步驟(`x`、`y`、`delay`)於任何點擊前檢測完**:原只預檢 `repeat`,步驟之 `x`、`y` 執行到該步才拋,已點擊之步驟不可收回;現任一步驟無效即拒絕(`invalid script[<序號>].steps[<序號>].x|y: must be a safe integer`),一次也不點擊,且不發任何 `onTrace` 事件(原先發 `start`、已執行步驟之 `step`、再發 `error`);`onTrace` 之 `error` 現只對應步驟之點擊拋錯.檢測所得之值即執行時使用之值.
+- **圖檔與資料夾不存在之訊息(`ckPic`、`ckPics`、`waitPics`)**:`opt.fdTar` 不是資料夾、`{fdTar}/{name}.png` 不是檔案時之拒絕,原訊息回顯路徑(`opt.fdTar[<路徑>] is not a folder`、`fpTar[<路徑>/<名稱>.png] is not a file`),現為固定詞彙 `invalid opt.fdTar: must be an existing folder`、`invalid name: must be the name of an existing png file in opt.fdTar`(不含給定之路徑與名稱).
+- **`keySyntax.xdotoolToAhk` 之未知主鍵**:主鍵不在特殊鍵表內且多於一個字元時,原照樣包進大括號交 AutoHotkey 解讀(`'Enter 1000'` 成 `{Enter 1000}`,為連按 1000 次;`'a}'`、`'{}'`、含分號、百分號、空白、非 ASCII 者皆成為語法而非鍵名),現限英數與底線(AutoHotkey 之鍵名字元),其餘拒絕(`xdotoolToAhk: invalid input: must be a key name of letters, digits and underscores`,不含給定值).單一字元主鍵(含標點,如 `'ctrl+;'`)與表內、英數底線之名稱(如 `Numpad0`、`Browser_Back`、`vk41`)之輸出不變.
 
 ### 外部執行檔取得方式
 

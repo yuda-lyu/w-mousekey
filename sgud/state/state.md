@@ -2,24 +2,26 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-12-14(mk1168:`name`／`names` 須為單一路徑段、`recScp(fp)` 入口檢測與錄製行程 `error`／`exit` 處理、`keySyntax` 自有屬性與空段、`runScp` 腳本元素檢測、`threshold`／`count`／`amount` 範圍、`init` 非函數拒絕、錯誤訊息固定詞彙〔規則 R13〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動);2026-12-11(mk906:`mouse*` 座標無效即拒絕、`ckPic` 之 `fdTar`／`modeCompare` 給了而無效即拒絕、測試清理之刪除一律帶重試〔規則 R12〕,見下〈opt 與腳本數值之檢測〉;`version` 未動);2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.111(mk906 未動,新版由使用者發布).
+最近更新:2026-12-14(mk1179:收嚴 mk1168 之殘項——`ckPic` 之 `fdTar`／圖檔不存在訊息改固定詞彙、`keySyntax` 未知多字元主鍵限 `^[A-Za-z0-9_]+$`、`runScp` 全部腳本與步驟於任何點擊前檢測完並取快照、`runScp` 頂層與 `steps` 型別收嚴〔規則 R13-4、R13-5、R13-9〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動,未提交);2026-12-14(mk1168:`name`／`names` 須為單一路徑段、`recScp(fp)` 入口檢測與錄製行程 `error`／`exit` 處理、`keySyntax` 自有屬性與空段、`runScp` 腳本元素檢測、`threshold`／`count`／`amount` 範圍、`init` 非函數拒絕、錯誤訊息固定詞彙〔規則 R13〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動);2026-12-11(mk906:`mouse*` 座標無效即拒絕、`ckPic` 之 `fdTar`／`modeCompare` 給了而無效即拒絕、測試清理之刪除一律帶重試〔規則 R12〕,見下〈opt 與腳本數值之檢測〉;`version` 未動);2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.111(mk906 未動,新版由使用者發布).
 
-## 使用者給之名稱、路徑、語法與腳本內容之檢測(規則R13,mk1168,排程第 1168 項＋第 1146 項⑫,2026-12-14;`version` 未動,未提交)
+## 使用者給之名稱、路徑、語法與腳本內容之檢測(規則R13,mk1168＋mk1179,排程第 1168 項＋第 1146 項⑫＋第 1179 項,2026-12-14;`version` 未動,mk1179 未提交)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
 | `ckPic` 之 `name` | 入口 `chkPath(name,'name',{segment:true})`,先於 opt 之讀取、截圖與寫檔;`'../x'`、`'a/b'`、`'C:x'`、保留裝置名、尾端點或空白、控制字元、`''`、非字串皆拒 | R13-1 | `unit-nameGuard` |
 | `waitPics`／`ckPics` 之 `names` | 內部 `src/getNames.mjs`(不對外匯出):字串或非空陣列,逐元素單一路徑段,取快照;非陣列於入口拒絕(原於輪詢中空轉約 90 秒);`[null]`、`[]`、稀疏陣列、存取器、已撤銷之 Proxy 皆拒 | R13-1 | `unit-nameGuard` |
 | `recScp(fp)` | 入口 `chkPath(fp,'fp',{file:true})` 且非既有資料夾,先於 `ensureBins`;`spawn` 同步拋錯、`'error'`、`'exit'`(Ctrl+C 前)以固定詞彙 reject、移除 `SIGINT` 監聽、不寫檔;Ctrl+C 後之流程不變 | R13-2、R13-3 | `unit-recScpGuard`(替身執行檔／子行程),`unit-optValues`(寫檔失敗離開碼),`api-ensureBins`(接線案之 `startRec` 接住替身行程被終止後之 reject) |
-| `keySyntax` | 自有屬性查表(`constructor`、`__proto__`、`toString` 等不再當合法鍵)、空段拒收、訊息固定詞彙 | R13-4 | `unit-keySyntax` |
-| `runScp` 腳本 | 頂層 `isarr1`(不用 `isearr`),元素須一般物件;步驟 `x`／`y` 訊息不含給定值 | R13-5 | `unit-runScpTrace`,`unit-optValues` |
+| `keySyntax` | 自有屬性查表(`constructor`、`__proto__`、`toString` 等不再當合法鍵)、空段拒收、訊息固定詞彙;**未知多字元主鍵包 `{name}` 前限 `^[A-Za-z0-9_]+$`(mk1179)**,單一字元主鍵不受影響 | R13-4 | `unit-keySyntax` |
+| `runScp` 腳本 | 頂層須單一物件或陣列(`null`、數字、字串、布林拒絕,空陣列為明載之無內容);元素須一般物件;`steps` 給了而非陣列拒絕(缺鍵、`null` 為無步驟);**全部腳本物件與步驟(`repeat`、`x`、`y`、`delay`)於任何點擊前檢測並取快照**(`getScript`／`getStep` 為預檢與執行之單一判定),預檢失敗不發 `onTrace` 事件(mk1179);訊息不含給定值 | R13-5 | `unit-runScpTrace`,`unit-optValues` |
+| `ckPic` 之不存在訊息 | `opt.fdTar` 非資料夾、`{fdTar}/{name}.png` 非檔案之拒絕為固定詞彙,不回顯路徑與名稱(mk1179) | R13-9 | `unit-optValues`,`unit-waitPicsTrace` |
 | `ckPic` 之 opt | `threshold` 限 [-1,1];`dx`~`dy2` 為 `rd.strictNum`;`fdTmp`、`fdTar` 為 `rd.strictPath`(`nonBlank`);`modeCompare` 為 `rd.strictEnum` | R13-6(R10) | `unit-optValues` |
 | `mousekey` | `count`、`amount` 限 0~1000 之整數;`button`、`direction` 只收原始型別之字串;`init(opt)` 之 `null` 視為未給、非函數之 `moukey` 拒絕;訊息固定詞彙 | R13-6、R13-7、R13-8 | `unit-inputGuard` |
 | `screen.init` | 同 `mousekey.init`(`opt.screenshot` 非函數拒絕) | R13-7 | `unit-inputGuard` |
 | 文件 | README〈Breaking changes〉增名稱、檔案路徑、按鍵語法、腳本內容之檢測,更新 `count`／`amount`／`threshold`／`fdTmp`／`fdTar` 列與訊息詞彙;API 表依 JSDoc 重產(`mousekey.init`、`screen.init` 兩列參數改為可選並補說明,新增 `recScp` 一列;公開名稱、參數名、回傳形狀無增減),與 `w-package-tools` 之 `modifyReadme` 產出逐位相同(對副本重產,`changed` 為否) | — | — |
 
-**本輪不動**:`action.mjs`(全為註解掉之死碼,只報告)、`package.json` 之 `version`、`script.txt`、`dist/`、`docs/`、AHK 腳本語意、各匯出之名稱與回傳形狀(只更嚴格拒絕,已記入 README).
+**本輪不動**:`action.mjs`(只剩輸出「待開發」之佔位函數〔經 `WMousekey` 匯出為 `action`〕,其餘為註解掉之舊碼;規則帳本與本檔皆無其條目,只報告)、`package.json` 之 `version`、`script.txt`、`dist/`、`docs/`、AHK 腳本語意、各匯出之名稱與回傳形狀(只更嚴格拒絕,已記入 README).
 **待使用者裁示**:`init` 之非函數拒絕(原靜默忽略,與 R10 規則 7「讀取範圍不變」並存,本輪採最小改動);`count`／`amount` 上限 1000 與 `threshold` 範圍 [-1,1] 之取值(理由見規則 R13-6).
+**mk1179 行為收嚴(已於 README〈Breaking changes〉載明,待使用者確認)**:`runScp` 之腳本檔頂層為 JSON `null`(及數字、字串、布林)原只印「無內容」而靜默返回,現拒絕(`invalid script: must be an object or an array of objects`),空陣列仍為無內容;`steps` 給了而非陣列原視為空,現拒絕;座標等無效原於執行到該步才拋(已點擊之步驟不可收回),現於任何點擊前拒絕且不發 `onTrace` 事件(原為 `start`→`error`).**待裁示(皆未改)**:單一字元主鍵 `{`、`^`、`!`、`#` 照原樣輸出之處置(保留／包成 `{^}` 等／拒絕);原生 fs／JSON5 錯誤訊息含路徑之固定詞彙化(V20 ⑥);`SPECIALS` 表補 `scroll_lock`.
 
 ## opt 與腳本數值之檢測(規則R10,mk896,排程第 896 項,2026-12-04;`version` 未動)
 
@@ -101,6 +103,15 @@
 
 ## 驗證紀錄
 
+- 2026-12-14(mk1179;規則 R13-4、R13-5、R13-9;`version` 未動;主機,非沙箱;未提交):
+  - 全套(`npm test`,測試鎖):改前(HEAD)223 passing／12 pending／0 failing;改後兩次皆 234 passing／12 pending／0 failing,12 pending 之名單與改前相同(實機段,R09);passing 與改前對照:220 項同名同過、3 項因語意改變而改名(座標無效之事件序列、`steps` 之序號訊息、頂層 `null` 不再為無內容)、新增 11 項(合計 234).
+  - 修前紅(HEAD 之 `src/` 鏡像配最終測試,四檔):88 passing／9 failing,紅者皆為本輪之變更案;修後同四檔 97 passing／0 failing.
+  - 對拍(`keySyntax` 新舊,語料 70347 筆含經下游 `normalizeKey` 之 45414 筆):新版與舊版逐位相同 36094 筆(單一字元 2624、白名單內之 `{name}` 包裝 2425),不合白名單而依預言機應拒者 34253 筆皆拒且訊息固定,不一致 0;三個變異體(去掉白名單、白名單多放 `-`、單一字元亦套白名單)各得 34253／325／1616 筆不一致,證明工具有鑑別力.
+  - 變異(主控 mutcheck,改動行,`--test-files` 為 `unit-keySyntax`、`unit-runScpTrace`、`unit-optValues`、`unit-waitPicsTrace`,`--bail --test-timeout 20000`):94 項殺 91、存活 3 項(`getDelay` 無效時回傳值 `0` 改 `(-1)`／`undefined` 2 項等價;`size(scripts)` 之引數改 `undefined` 1 項補進度輸出案後被殺)、逾時 0、`crash-only` 0;指名之十項變異(`--custom`:去掉白名單、預檢只及第 1 步或第 1 個腳本之 `x`／`y`／`repeat`、`steps` 與頂層非陣列照收、兩處固定詞彙改回路徑回顯等)皆被殺.
+  - README API 表與 `w-package-tools` 之 `modifyReadme` 於副本重產之結果逐位相同(`changed` 為否).
+  - eslint:新增 0 問題;`runScp.mjs` 之 `inf` 迴圈條件 1 項為既有(HEAD 即有).
+  - 不涉及之項目:AutoHotkey 實跑、真實桌面案(照既有 skip 條件,12 pending);未提交、未發布、`version`／`script.txt`／`dist/` 未動.
+
 - 2026-12-14(mk1168;規則 R13;`version` 未動;主機,非沙箱):
   - 全套(`npm test`,測試鎖):改前 184 passing／12 pending／0 failing;改後兩次皆 223 passing／12 pending／0 failing,12 pending 之名單與改前相同(實機段,R09);passing 與改前對照:179 項同名同過、5 項因斷言改變而改名(`count`／`amount` 上限、`threshold` 範圍、`keySyntax` 分割、`recScp` 寫檔失敗之夾具)、新增 39 項(合計 223).
   - 全套首跑於載入 `api-ensureBins` 後中止(離開碼 7,無測試失敗計數):該檔之 `startRec` 不等待也不接住 `recScp` 之 Promise,替身行程於 `afterEach` 被終止後,`recScp` 依 R13-3 以固定詞彙 reject,成為未處理之 rejection,`opencv.js` 之處理器將其改拋而使整個 mocha 行程中止.已於 `startRec` 接住(`.catch(() => {})`)修正測試夾具;`src/` 無改.(舊行為為無聲掛住,故此夾具從未需要接住.)
@@ -141,10 +152,10 @@
 
 ## 已知缺口與待辦
 
-- (低,既有,mk1168 後僅餘)錯誤訊息回顯給定值(dspec K9):`ckPic` 之 `fdTar` 不存在／`fpTar` 非檔案之訊息仍帶路徑(`runScp` 步驟 `x`／`y`、`button`、`direction` 已於 mk1168 改為固定詞彙).進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
-- `keySyntax` 之未知主鍵以 `{name}` 包裝輸出為 AutoHotkey 語法(觀察:輸入已限單一字元或具名鍵,但格式非固定詞彙之白名單);`runScp` 只預先檢測 `repeat`,步驟 `x`／`y` 於執行到該步才拋(已點擊之步驟不可收回);`steps` 非陣列仍視為空;頂層為非陣列非物件之 JSON 仍印「無內容」而不拋錯.皆為觀察,未改(未在 mk1168 範圍).
+- (低,既有)錯誤訊息回顯給定值(dspec K9):以樣板字串回顯者已於 mk1168、mk1179 全數改為固定詞彙(盤點指令見規則 R13 站點全集);**餘原生 fs／JSON5 錯誤**(`runScp` 之 `readFileSync`／`JSON5.parse`、`compare`、`screen` 之讀寫檔)之訊息含路徑或內容字元(V20 ⑥ 應改固定詞彙加 `code`),待裁示;進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
+- `keySyntax` 單一字元主鍵若為 AutoHotkey Send 之特殊字元(`{`、`^`、`!`、`#`)仍照原樣輸出(不能形成指令,但為不完整之按鍵序列;mk1179 觀察,未改,待裁示);`SPECIALS` 表無 `scroll_lock`,`Scroll_Lock` 輸出 `{Scroll_Lock}`(AutoHotkey 鍵名為 `ScrollLock`;既有,未改).
 - M9(`recScp` 之 `spawn` 改 `execCliSession`)未做:須實跑 AutoHotkey 驗證(R10);mk1168 已於 `recScp` 本身補 `spawn` 之 `'error'`／`'exit'` 處理(規則 R13-3),不依賴 `execCliSession`.
-- `src/action.mjs` 全為註解掉之死碼(mk1168 盤點,只報告,未刪).
+- `src/action.mjs`:自首次上傳起即為「待開發」佔位(函式本體只 `console.log('待開發')`,原設計之本體整段註解掉;`src/WMousekey.mjs` 匯入並匯出為 `action`).規則帳本與本檔皆未列為未完成功能,故不依帳本判為預期功能,亦未刪(死碼處置:只提出,mk1168、mk1179 盤點皆只報告).
 
 - `dist/w-mousekey.umd.js`(含`.map`)由發布流程以`node toolg/gDistRollup.mjs`產製:現存者為 1.0.111 發布時之建置,**不含 mk906 之改動**(座標檢測、`fdTar`／`modeCompare` 無效即拒絕;dist 內無 `must be a valid number`),以 `main` 引用者於下次發布前仍為舊行為;發布時重建即一致,不另列待辦.
 - `docs/`(JSDoc靜態站)未重新產製,仍是舊內容,屬`npm run deploy`之發布流程.

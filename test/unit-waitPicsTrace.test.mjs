@@ -150,13 +150,13 @@ describe('waitPics - onTrace', function () {
 
         //fdTar不是資料夾
         let rec = makeRecorder()
-        await assert.rejects(() => waitPics('target', { ...optBase(), fdTar: path.join(dir, 'nofolder'), onTrace: rec.onTrace }), /is not a folder/)
+        await assert.rejects(() => waitPics('target', { ...optBase(), fdTar: path.join(dir, 'nofolder'), onTrace: rec.onTrace }), { message: 'invalid opt.fdTar: must be an existing folder' })
         assert.deepStrictEqual(rec.types(), ['round', 'error'])
         assert.deepStrictEqual({ ...rec.events[1] }, { type: 'error', i: 1, name: 'target' })
 
         //圖檔不存在
         let rec2 = makeRecorder()
-        await assert.rejects(() => waitPics('missing', { ...optBase(), onTrace: rec2.onTrace }), /is not a file/)
+        await assert.rejects(() => waitPics('missing', { ...optBase(), onTrace: rec2.onTrace }), { message: 'invalid name: must be the name of an existing png file in opt.fdTar' })
         assert.deepStrictEqual(rec2.types(), ['round', 'error'])
         assert.deepStrictEqual({ ...rec2.events[1] }, { type: 'error', i: 1, name: 'missing' })
         assert.deepStrictEqual(clicks, [])

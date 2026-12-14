@@ -113,7 +113,10 @@ function xdotoolToAhk(input) {
             mainAhk = `{${special}}`
         }
         else {
-            //未知多字元名稱, 包進大括號讓AHK嘗試解析
+            //未知多字元名稱, 包進大括號讓AHK嘗試解析: 只收英數與底線(AutoHotkey之鍵名字元), 其餘(空白、大括號、分號、百分號、非ASCII等)置於大括號內即成為Send語法而非鍵名(如'{Enter 1000}'為連按1000次), 一律拒絕且訊息不含給定值(dspec K9)
+            if (!/^[A-Za-z0-9_]+$/.test(mainKey)) {
+                throw new Error(`xdotoolToAhk: invalid input: must be a key name of letters, digits and underscores`)
+            }
             mainAhk = `{${mainKey}}`
         }
     }

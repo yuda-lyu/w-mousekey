@@ -394,12 +394,47 @@ describe('opt值之檢測與轉換', function () {
             }
             process.chdir(tmpDir) //此夾下無./pic
             try {
-                //資料夾不存在之檢查照舊: 訊息列實際採用之路徑
-                await assert.rejects(() => ckPic('target', { fdTmp: tmpDir }), { message: 'opt.fdTar[./pic] is not a folder' })
+                //資料夾不存在之檢查照舊(仍拒絕), 訊息為固定詞彙(dspec K9、V19: 不回顯路徑, 見下一案)
+                await assert.rejects(() => ckPic('target', { fdTmp: tmpDir }), { message: 'invalid opt.fdTar: must be an existing folder' })
             }
             finally {
                 process.chdir(cwd)
             }
+        })
+
+        it('fdTar不存在、圖檔不存在: 訊息為固定詞彙且不含給定之路徑與名稱, 先於截圖與滑鼠動作(MK10、dspec K9)', async function () {
+            //spec dspec K9/V20: 訊息以「哪個參數、應為何種」定位, 不回顯輸入值; 路徑與名稱皆為使用者給定之輸入, 以含特徵字串之值斷言訊息不含之
+            let secretDir = path.join(dir, 'SECRETDIR99', 'nofolder')
+            await assert.rejects(
+                () => ckPic('target', base({ fdTar: secretDir })),
+                (err) => {
+                    assert.strictEqual(err.message, 'invalid opt.fdTar: must be an existing folder')
+                    assert.ok(!err.message.includes('SECRETDIR99') && !err.message.includes(dir), 'fdTar之訊息不得含給定之路徑')
+                    return true
+                }
+            )
+            //fdTar為既有之檔案(非資料夾)亦同
+            let fpAsDir = path.join(dir, 'SECRETFILE99.txt')
+            fs.writeFileSync(fpAsDir, 'x')
+            await assert.rejects(
+                () => ckPic('target', base({ fdTar: fpAsDir })),
+                (err) => {
+                    assert.strictEqual(err.message, 'invalid opt.fdTar: must be an existing folder')
+                    assert.ok(!err.message.includes('SECRETFILE99'), 'fdTar之訊息不得含給定之路徑')
+                    return true
+                }
+            )
+            //fdTar存在而圖檔不存在: 名稱與路徑皆不回顯
+            await assert.rejects(
+                () => ckPic('SECRETNAME99', base({})),
+                (err) => {
+                    assert.strictEqual(err.message, 'invalid name: must be the name of an existing png file in opt.fdTar')
+                    assert.ok(!err.message.includes('SECRETNAME99') && !err.message.includes(picDir) && !err.message.includes('.png'), '圖檔之訊息不得含給定之名稱或路徑')
+                    return true
+                }
+            )
+            //先於截圖與滑鼠動作
+            assert.deepStrictEqual([shots, clicks, drags], [[], [], []])
         })
 
         it('fdTmp: 未給與null取預設\'./_tmp\'(以工作目錄下建夾並寫入截圖與標示圖為證)', async function () {
@@ -787,17 +822,19 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual(clicksR, [])
         })
 
-        it('步驟之x、y無效: 訊息帶腳本與步驟之序號(從0起), 不含給定值', async function () {
-            //spec dspec K9: 位置與期望已足以定位, 不回顯值; 第2個腳本之第2步驟無效時, 先前之步驟已依序點擊(逐步檢測之既有行為)
+        it('步驟之x、y無效: 訊息帶腳本與步驟之序號(從0起), 不含給定值; 全部步驟先檢測完才開始任何點擊', async function () {
+            //spec dspec K9: 位置與期望已足以定位, 不回顯值; V17: 第2個腳本之第2步驟無效時, 先前之步驟亦不點擊(原逐步檢測, 先前之步驟已依序點擊而不可收回)
+            let rec = makeRecorder()
             await assert.rejects(
-                () => runScp(writeScript('[{ steps: [{ x: 1, y: 2 }] }, { steps: [{ x: 3, y: 4 }, { x: \'SECRET99\', y: 5 }] }]')),
+                () => runScp(writeScript('[{ steps: [{ x: 1, y: 2 }] }, { steps: [{ x: 3, y: 4 }, { x: \'SECRET99\', y: 5 }] }]'), { onTrace: rec.onTrace }),
                 (err) => {
                     assert.strictEqual(err.message, 'invalid script[1].steps[1].x: must be a safe integer')
                     assert.ok(!err.message.includes('SECRET99'), '訊息不得回顯給定值')
                     return true
                 }
             )
-            assert.deepStrictEqual(clicksR, [[1, 2], [3, 4]])
+            assert.deepStrictEqual(clicksR, [])
+            assert.deepStrictEqual(rec.types(), [])
         })
 
         it('步驟delay: 數字字串轉為數值; Infinity與超出計時上限視為0(不等待)', async function () {
