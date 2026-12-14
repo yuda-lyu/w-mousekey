@@ -35,21 +35,23 @@ describe('mousekey與screen之init、count、amount', function () {
     //expectTimes, 由給定值之標籤推得應有之結果
     let expectTimes = (name, head, def) => {
         let ok = (n) => ({ error: null, args: [[...head, `number:${n}`]] })
-        let bad = { error: `invalid ${name}: must be a non-negative integer`, args: [] }
-        let r = { 'undef': ok(def), 'null': ok(def), '2': ok(2), '0': ok(0), '\'3\'': ok(3), '\' 4 \'': ok(4) }
-        for (let label of ['\'abc\'', '\'\'', 'inf', 'nan', '1.5', '\'1.5\'', '-1', '\'-1\'', 'true', 'false', '\'0x2\'', '{}', '2**53']) {
+        //訊息固定且帶上限(K9、V19、MK8): 0至1000之整數
+        let bad = { error: `invalid ${name}: must be an integer from 0 to 1000`, args: [] }
+        let r = { 'undef': ok(def), 'null': ok(def), '2': ok(2), '0': ok(0), '\'3\'': ok(3), '\' 4 \'': ok(4), '1000': ok(1000), '\'1000\'': ok(1000) }
+        //界外: 1001與以上(含逼近2**53之值, 修前可無限期霸占滑鼠)
+        for (let label of ['\'abc\'', '\'\'', 'inf', 'nan', '1.5', '\'1.5\'', '-1', '\'-1\'', 'true', 'false', '\'0x2\'', '{}', '2**53', '1001', '\'1001\'', '1e9', '9e15']) {
             r[label] = bad
         }
         return r
     }
 
-    it('mouseClick之count: 未給與null取1, 數字字串轉為數值; 給了而非非負整數即拒絕, 不送出任何輸入', function () {
-        //spec §11、K2、K4、V5
+    it('mouseClick之count: 未給與null取1, 數字字串轉為數值; 給了而非0至1000之整數即拒絕, 不送出任何輸入', function () {
+        //spec §11、K2、K4、V5; MK8: count上限1000(界值1000照收、1001拒絕)
         assert.deepStrictEqual(out.click, expectTimes('count', ['number:10', 'number:20', 'string:left'], 1))
     })
 
-    it('mouseScroll之amount: 未給與null取3, 數字字串轉為數值; 給了而非非負整數即拒絕, 不送出任何輸入', function () {
-        //spec §11、K2、K4、V5
+    it('mouseScroll之amount: 未給與null取3, 數字字串轉為數值; 給了而非0至1000之整數即拒絕, 不送出任何輸入', function () {
+        //spec §11、K2、K4、V5; MK8: amount上限1000(界值1000照收、1001拒絕)
         assert.deepStrictEqual(out.scroll, expectTimes('amount', ['number:10', 'number:20', 'string:up'], 3))
     })
 
@@ -73,6 +75,40 @@ describe('mousekey與screen之init、count、amount', function () {
 
     it('mouseDblClick: 點擊次數2', function () {
         assert.deepStrictEqual(out.dbl, [['number:5', 'number:6', 'string:left', 'number:2']])
+    })
+
+    it('button: 只收\'left\'、\'right\'、\'middle\'之原始字串(不分大小寫, 未給取\'left\'); 其餘拒絕(固定訊息、不含給定值), 不送出任何輸入', function () {
+        //spec MK7、K9、V19: 訊息固定; 只收原始字串(陣列、包裝物件、自訂toString之物件於修前經String()轉換而放行)
+        let msg = `invalid button: must be one of 'left', 'right', 'middle'`
+        let good = { '\'left\'': 'left', '\'LEFT\'': 'left', '\'Right\'': 'right', '\'middle\'': 'middle', 'undef': 'left' }
+        let bad = ['null', '\'\'', '\'x\'', '\'SECRET99\'', '\' left\'', '5', 'true', '{}', '[\'left\']', 'new String', 'toString object', 'symbol']
+        let tails = {
+            mouseClick: (b) => ['number:10', 'number:20', `string:${b}`, 'number:1'],
+            mouseDblClick: (b) => ['number:10', 'number:20', `string:${b}`, 'number:2'],
+            mouseDrag: (b) => ['number:10', 'number:20', 'number:30', 'number:40', `string:${b}`],
+        }
+        for (let fn of Object.keys(tails)) {
+            let want = {}
+            for (let [label, b] of Object.entries(good)) {
+                want[label] = { error: null, args: [tails[fn](b)] }
+            }
+            for (let label of bad) {
+                want[label] = { error: msg, args: [] }
+            }
+            assert.deepStrictEqual(out.btn[fn], want, fn)
+        }
+    })
+
+    it('direction: 只收\'up\'、\'down\'、\'left\'、\'right\'之原始字串(不分大小寫, 必須參數); 其餘拒絕(固定訊息、不含給定值), 不送出任何輸入', function () {
+        let msg = `invalid direction: must be one of 'up', 'down', 'left', 'right'`
+        let want = {}
+        for (let [label, d] of Object.entries({ '\'up\'': 'up', '\'DOWN\'': 'down', '\'Left\'': 'left', '\'right\'': 'right' })) {
+            want[label] = { error: null, args: [['number:10', 'number:20', `string:${d}`, 'number:3']] }
+        }
+        for (let label of ['undef', 'null', '\'\'', '\'x\'', '\'SECRET99\'', '\' up\'', '5', 'true', '{}', '[\'up\']', 'new String', 'toString object', 'symbol']) {
+            want[label] = { error: msg, args: [] }
+        }
+        assert.deepStrictEqual(out.dir, want)
     })
 
     //座標之有效數值(標籤 → 應送出之數值): 整數、小數、負數、0照原值送出(修前修後相同之正向對照)
@@ -168,6 +204,38 @@ describe('mousekey與screen之init、count、amount', function () {
         //spec V11
         assert.deepStrictEqual(out.mkOnce, { reads: 1, calls: ['first'], error: null })
         assert.deepStrictEqual(out.scOnce, { reads: 1, shot: 'first' })
+    })
+
+    it('init之opt為null、未給、{}、moukey為null或undefined: 視為未注入, 不拋錯(修前init(null)為TypeError), 已注入者不變', function () {
+        //spec V5(null視為未給)、K2; MK8: init(null)不得拋TypeError
+        let none = { nullOpt: null, noOpt: null, emptyOpt: null, moukeyNull: null, moukeyUndef: null }
+        assert.deepStrictEqual({ ...out.mkInit, bad: undefined, kept: undefined }, { ...none, bad: undefined, kept: undefined })
+        assert.deepStrictEqual(out.mkInit.kept, ['first'])
+    })
+
+    it('init之moukey給了而非函數即拒絕(固定訊息), 已注入者不變', function () {
+        //spec 輸入參數之檢測機制 K3例外(決定實體輸入落點之鍵): 忽略會使本應由替身接手之動作落到真實之滑鼠鍵盤; V19訊息不帶值
+        let want = {}
+        for (let label of ['\'abc\'', '\'\'', '5', '0', 'true', 'false', '{}', '[]', 'symbol']) {
+            want[label] = 'Error: invalid opt.moukey: must be a function'
+        }
+        assert.deepStrictEqual(out.mkInit.bad, want)
+        assert.deepStrictEqual(out.mkInit.kept, ['first'])
+    })
+
+    it('screen.init之opt為null、未給、{}、screenshot為null或undefined: 視為未注入, 不拋錯, 已注入者不變', function () {
+        let none = { nullOpt: null, noOpt: null, emptyOpt: null, screenshotNull: null, screenshotUndef: null }
+        assert.deepStrictEqual({ ...out.scInit, bad: undefined, kept: undefined }, { ...none, bad: undefined, kept: undefined })
+        assert.strictEqual(out.scInit.kept, 'first')
+    })
+
+    it('screen.init之screenshot給了而非函數即拒絕(固定訊息), 已注入者不變', function () {
+        let want = {}
+        for (let label of ['\'abc\'', '\'\'', '5', '0', 'true', 'false', '{}', '[]', 'symbol']) {
+            want[label] = 'Error: invalid opt.screenshot: must be a function'
+        }
+        assert.deepStrictEqual(out.scInit.bad, want)
+        assert.strictEqual(out.scInit.kept, 'first')
     })
 
     it('上列各案皆未落到真實之啟動路徑', function () {

@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ckPic">ckPic</a></li><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#mouseClick">mouseClick</a></li><li><a href="global.html#mouseDblClick">mouseDblClick</a></li><li><a href="global.html#mouseDrag">mouseDrag</a></li><li><a href="global.html#mouseScroll">mouseScroll</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#sendChar">sendChar</a></li><li><a href="global.html#sendCombo">sendCombo</a></li><li><a href="global.html#sendString">sendString</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#ckPic">ckPic</a></li><li><a href="global.html#ensureBins">ensureBins</a></li><li><a href="global.html#init">init</a></li><li><a href="global.html#mouseClick">mouseClick</a></li><li><a href="global.html#mouseDblClick">mouseDblClick</a></li><li><a href="global.html#mouseDrag">mouseDrag</a></li><li><a href="global.html#mouseScroll">mouseScroll</a></li><li><a href="global.html#recScp">recScp</a></li><li><a href="global.html#runScp">runScp</a></li><li><a href="global.html#sendChar">sendChar</a></li><li><a href="global.html#sendCombo">sendCombo</a></li><li><a href="global.html#sendString">sendString</a></li><li><a href="global.html#waitPics">waitPics</a></li></ul>
     
 </nav>
 
@@ -141,13 +141,14 @@
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳</p>
-<p>整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕</p></li></ul></dd>
+<p>整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕。拒絕之訊息不含給定值</p>
+<p>name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與&lt;&gt;:&quot;|?*、尾端非點或空白、不為Windows保留裝置名)，否則拒絕，先於opt之讀取、截圖與寫檔</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="ckPic.mjs.html">ckPic.mjs</a>, <a href="ckPic.mjs.html#line57">line 57</a>
+        <a href="ckPic.mjs.html">ckPic.mjs</a>, <a href="ckPic.mjs.html#line55">line 55</a>
     </li></ul></dd>
     
 
@@ -252,7 +253,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入圖檔名稱(不含副檔名)字串</p></td>
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名)字串，單一路徑段之非空字串，必須參數，無效即拒絕</p></td>
         </tr>
 
     
@@ -355,7 +356,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入目標圖所在資料夾字串，非空字串，預設'./pic'，給了而無效即拒絕(資料夾不存在亦拒絕)</p></td>
+            <td class="description last"><p>輸入目標圖所在資料夾字串，非空、非純空白且不含NUL之字串，預設'./pic'，給了而無效即拒絕(資料夾不存在亦拒絕)</p></td>
         </tr>
 
     
@@ -395,7 +396,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入截圖與標示圖寫入之資料夾字串(寫入目標)，非空字串且不含NUL，預設'./_tmp'</p></td>
+            <td class="description last"><p>輸入截圖與標示圖寫入之資料夾字串(寫入目標)，非空、非純空白且不含NUL之字串，預設'./_tmp'，給了而無效即拒絕</p></td>
         </tr>
 
     
@@ -650,7 +651,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入相似度門檻(高於者通過)，有效數字，預設0.9，給了而無效即拒絕</p></td>
+            <td class="description last"><p>輸入相似度門檻(高於者通過)，-1至1之有效數字(相似度之值域；灰階為-1至1，彩色為0至1，範圍外之值恆通過或恆不通過，故拒絕)，預設0.9，給了而無效或超出範圍即拒絕</p></td>
         </tr>
 
     
@@ -1021,7 +1022,7 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
 
     
 
-    <h4 class="name" id="init"><span class="type-signature"></span>init<span class="signature">(opt)</span><span class="type-signature"></span></h4>
+    <h4 class="name" id="init"><span class="type-signature"></span>init<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"></span></h4>
 
     
 
@@ -1030,11 +1031,15 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
 
 <dl class="details">
     
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>注入外部之滑鼠鍵盤動作函數，取代內建之AutoHotkey實體輸入</p>
+<p>未給(undefined、null)opt、未給或null之moukey視為未注入(不改變現況)；moukey給了而非函數即拒絕(不靜默忽略：忽略會使本應由替身接手之動作落到真實之滑鼠鍵盤)；moukey只讀一次(檢測之值即儲存之值)，讀取範圍不收窄(繼承屬性與類別實例上之函數照舊採用)；注入後無法還原</p></li></ul></dd>
+    
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line30">line 30</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line34">line 34</a>
     </li></ul></dd>
     
 
@@ -1094,7 +1099,11 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
         <th>Type</th>
 
         
+        <th>Attributes</th>
+        
 
+        
+        <th>Default</th>
         
 
         <th class="last">Description</th>
@@ -1120,10 +1129,26 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
             </td>
 
             
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
 
+                
+
+                
+                </td>
             
 
-            <td class="description last">
+            
+                <td class="default">
+                
+                    <code>{}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入設定物件，預設{}</p>
                 <h6>Properties</h6>
                 
 
@@ -1136,6 +1161,8 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
 
         <th>Type</th>
 
+        
+        <th>Attributes</th>
         
 
         
@@ -1163,10 +1190,20 @@ console.log(bins['AutoHotkey64.exe'])</code></pre>
             </td>
 
             
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
 
             
 
-            <td class="description last"><p>async (action, args) =&gt; void
+            <td class="description last"><p>輸入動作函數 async (action, args) =&gt; void，未給取內建之AutoHotkey實作
 action: 'click' | 'drag' | 'scroll' | 'sendChar' | 'sendString' | 'sendCombo'
 args: 依action而定
 click:      [x, y, btn?, count?]      btn: 'left'|'right'|'middle' (default 'left'), count: int (default 1)
@@ -1211,7 +1248,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
     
 
-    <h4 class="name" id="init"><span class="type-signature"></span>init<span class="signature">(opt)</span><span class="type-signature"></span></h4>
+    <h4 class="name" id="init"><span class="type-signature"></span>init<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"></span></h4>
 
     
 
@@ -1220,11 +1257,15 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
 <dl class="details">
     
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>注入外部之截圖函數，取代內建之截圖實作</p>
+<p>未給(undefined、null)opt、未給或null之screenshot視為未注入(不改變現況)；screenshot給了而非函數即拒絕(不靜默忽略)；screenshot只讀一次(檢測之值即儲存之值)，讀取範圍不收窄(繼承屬性與類別實例上之函數照舊採用)；注入後無法還原</p></li></ul></dd>
+    
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line24">line 24</a>
+        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line28">line 28</a>
     </li></ul></dd>
     
 
@@ -1284,7 +1325,11 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
         <th>Type</th>
 
         
+        <th>Attributes</th>
+        
 
+        
+        <th>Default</th>
         
 
         <th class="last">Description</th>
@@ -1310,10 +1355,26 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
             </td>
 
             
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
 
+                
+
+                
+                </td>
             
 
-            <td class="description last">
+            
+                <td class="default">
+                
+                    <code>{}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入設定物件，預設{}</p>
                 <h6>Properties</h6>
                 
 
@@ -1326,6 +1387,8 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         <th>Type</th>
 
+        
+        <th>Attributes</th>
         
 
         
@@ -1353,10 +1416,20 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
             </td>
 
             
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
 
             
 
-            <td class="description last"><p>async () =&gt; Buffer(png), 回傳整個畫面的PNG Buffer</p></td>
+            <td class="description last"><p>輸入截圖函數 async () =&gt; Buffer(png)，回傳整個畫面的PNG Buffer，未給取內建截圖</p></td>
         </tr>
 
     
@@ -1409,7 +1482,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line135">line 135</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line153">line 153</a>
     </li></ul></dd>
     
 
@@ -1639,7 +1712,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入點擊次數，非負整數(收數字字串)，預設1，未給或null取預設，給了而無效即拒絕</p></td>
+            <td class="description last"><p>輸入點擊次數，0至1000之整數(收數字字串；上限避免單次呼叫長時間霸占滑鼠，更多次請分次呼叫)，預設1，未給或null取預設，給了而無效或超出範圍即拒絕</p></td>
         </tr>
 
     
@@ -1665,7 +1738,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(座標與次數之訊息不含給定值)</p>
+    <p>回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(訊息不含給定值)</p>
 </div>
 
 
@@ -1708,7 +1781,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line152">line 152</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line170">line 170</a>
     </li></ul></dd>
     
 
@@ -1964,7 +2037,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line170">line 170</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line188">line 188</a>
     </li></ul></dd>
     
 
@@ -2298,7 +2371,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line189">line 189</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line207">line 207</a>
     </li></ul></dd>
     
 
@@ -2524,7 +2597,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入捲動格數，非負整數(收數字字串)，預設3，未給或null取預設，給了而無效即拒絕</p></td>
+            <td class="description last"><p>輸入捲動格數，0至1000之整數(收數字字串；上限同mouseClick之count)，預設3，未給或null取預設，給了而無效或超出範圍即拒絕</p></td>
         </tr>
 
     
@@ -2550,7 +2623,167 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve代表動作已送出；座標、方向或格數無效時reject，先於任何滑鼠動作(座標與格數之訊息不含給定值)</p>
+    <p>回傳Promise，resolve代表動作已送出；座標、方向或格數無效時reject，先於任何滑鼠動作(訊息不含給定值)</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Promise</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="recScp"><span class="type-signature type-signature-async">(async) </span>recScp<span class="signature">(fp)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>錄製滑鼠左鍵點擊並於Ctrl+C時寫成腳本檔(供runScp執行)</p>
+<p>啟動AutoHotkey錄製滑鼠左鍵點擊之座標與間隔，直到收到Ctrl+C(SIGINT)才將已錄得之步驟寫入fp並以process.exit結束行程(寫入成功離開碼0，失敗離開碼1)，故正常流程之回傳Promise永不resolve</p>
+<p>fp須為可寫入之檔案路徑(非空字串且不含NUL，非根或磁碟機代號，非以路徑分隔字元結尾，最末段為單一檔名)且不得為既有之資料夾，無效即拒絕，先於取得執行檔、啟動錄製與錄製(否則錄完才失敗而錄製內容全失)；錄製行程無法啟動(執行檔不存在、無權限等)或於Ctrl+C之前即結束時，Promise以固定詞彙之錯誤reject(訊息不含原生錯誤之文字與路徑，錯誤碼、離開碼或訊號名稱附於括號內)，不寫檔</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="recScp.mjs.html">recScp.mjs</a>, <a href="recScp.mjs.html#line65">line 65</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>fp</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入腳本檔之寫入路徑，可寫入之檔案路徑字串，必須參數，無效即拒絕</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳Promise，錄製中不resolve(Ctrl+C時行程即結束)；fp無效、錄製行程無法啟動或提前結束時reject</p>
 </div>
 
 
@@ -2588,13 +2821,13 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>讀取腳本檔並依序執行滑鼠點擊步驟</p>
-<p>腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕，全部腳本物件檢測完才開始點擊)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為安全整數，否則拋錯)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設</p></li></ul></dd>
+<p>腳本檔為JSON5，內容為單一腳本物件或腳本物件陣列(空陣列為無內容；陣列之元素須皆為物件，否則拒絕)，腳本物件含repeat(重複次數，安全整數，負數為無限重複，預設1；給了而非安全整數即拒絕，全部腳本物件檢測完才開始點擊)、delay(每次重複完成後等待毫秒數，0~2147483647之整數，預設0)與steps(步驟陣列)，步驟含x、y(螢幕座標，須為安全整數，否則拋錯；訊息以腳本與步驟之序號定位，不含給定值)與delay(點擊後等待毫秒數，0~2147483647之整數，預設0)；各數值收數字字串並使用轉換後之值，delay非其種類者(含Infinity)取預設</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="runScp.mjs.html">runScp.mjs</a>, <a href="runScp.mjs.html#line155">line 155</a>
+        <a href="runScp.mjs.html">runScp.mjs</a>, <a href="runScp.mjs.html#line162">line 162</a>
     </li></ul></dd>
     
 
@@ -2878,7 +3111,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line216">line 216</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line234">line 234</a>
     </li></ul></dd>
     
 
@@ -3039,7 +3272,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line240">line 240</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line258">line 258</a>
     </li></ul></dd>
     
 
@@ -3200,7 +3433,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line228">line 228</a>
+        <a href="mousekey.mjs.html">mousekey.mjs</a>, <a href="mousekey.mjs.html#line246">line 246</a>
     </li></ul></dd>
     
 
@@ -3357,13 +3590,14 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束</p>
 <p>每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，由ckPic檢測(給了而無效即拒絕，於第1輪之首次ckPic、任何截圖之前)；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出</p>
+<p>names須為單一非空字串或非空陣列，且每個名稱皆為單一路徑段(同ckPic之name)，否則於入口即拒絕(先於任何輪次、截圖與寫檔，不空轉numMax輪)；檢測後使用其快照</p>
 <p>numMax給了而無效即拒絕(未給、null、undefined取預設)，timeDelay給了而非其種類者視為未給(取預設)；opt須為一般物件，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="waitPics.mjs.html">waitPics.mjs</a>, <a href="waitPics.mjs.html#line24">line 24</a>
+        <a href="waitPics.mjs.html">waitPics.mjs</a>, <a href="waitPics.mjs.html#line25">line 25</a>
     </li></ul></dd>
     
 
@@ -3471,7 +3705,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列</p></td>
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，必須參數，無效即拒絕</p></td>
         </tr>
 
     
@@ -3735,7 +3969,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 13 2026 15:29:04 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 14 2026 12:52:59 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

@@ -16,8 +16,12 @@ let _moukeyExternal = null
 
 
 /**
- * @param {Object} opt
- * @param {Function} opt.moukey - async (action, args) => void
+ * 注入外部之滑鼠鍵盤動作函數，取代內建之AutoHotkey實體輸入
+ *
+ * 未給(undefined、null)opt、未給或null之moukey視為未注入(不改變現況)；moukey給了而非函數即拒絕(不靜默忽略：忽略會使本應由替身接手之動作落到真實之滑鼠鍵盤)；moukey只讀一次(檢測之值即儲存之值)，讀取範圍不收窄(繼承屬性與類別實例上之函數照舊採用)；注入後無法還原
+ *
+ * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Function} [opt.moukey] 輸入動作函數 async (action, args) => void，未給取內建之AutoHotkey實作
  *   action: 'click' | 'drag' | 'scroll' | 'sendChar' | 'sendString' | 'sendCombo'
  *   args: 依action而定
  *     click:      [x, y, btn?, count?]      btn: 'left'|'right'|'middle' (default 'left'), count: int (default 1)
@@ -28,30 +32,41 @@ let _moukeyExternal = null
  *     sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v', 'F5')
  */
 function init(opt = {}) {
-    let fn = opt.moukey //只讀一次: 檢測之值即儲存之值
-    if (isfun(fn)) {
-        _moukeyExternal = fn
-        _initialized = true
+
+    //opt為null(預設值只擋undefined)視為未給
+    if (opt === null) {
+        return
     }
+
+    let fn = opt.moukey //只讀一次: 檢測之值即儲存之值
+    if (fn === undefined || fn === null) {
+        return
+    }
+    if (!isfun(fn)) {
+        throw new Error('invalid opt.moukey: must be a function')
+    }
+
+    _moukeyExternal = fn
+    _initialized = true
 }
 
 
-//按鈕名稱正規化
+//按鈕名稱正規化: 只收原始字串(不分大小寫), 訊息為固定詞彙且不含給定值(dspec K9)
 let VALID_BTNS = new Set(['left', 'right', 'middle'])
 function normalizeBtn(btn) {
-    let s = String(btn).toLowerCase()
+    let s = typeof btn === 'string' ? btn.toLowerCase() : ''
     if (!VALID_BTNS.has(s)) {
-        throw new Error(`unknown button: ${btn}`)
+        throw new Error(`invalid button: must be one of 'left', 'right', 'middle'`)
     }
     return s
 }
 
-//滾輪方向正規化
+//滾輪方向正規化: 只收原始字串(不分大小寫), 訊息為固定詞彙且不含給定值(dspec K9)
 let VALID_DIRS = new Set(['up', 'down', 'left', 'right'])
 function normalizeDir(dir) {
-    let s = String(dir).toLowerCase()
+    let s = typeof dir === 'string' ? dir.toLowerCase() : ''
     if (!VALID_DIRS.has(s)) {
-        throw new Error(`unknown direction: ${dir}`)
+        throw new Error(`invalid direction: must be one of 'up', 'down', 'left', 'right'`)
     }
     return s
 }
@@ -102,13 +117,16 @@ function getMoukey() {
 }
 
 
-//toTimes, 決定送出幾次實體輸入之參數(count、amount): 未給(undefined、null)取預設, 數字字串轉為數值, 給了而非非負整數即拒絕(不取預設)
+//TIMES_MAX, 一次呼叫送出之點擊次數(count)與捲動格數(amount)之上限: 每次點擊或捲動約佔數十毫秒且期間滑鼠為腳本所控, 過大之值(最大可至9.0e15)等同無限期霸占使用者之滑鼠, 超過此上限者請分次呼叫; 1000次約需數十秒, 遠大於連點(最多數次)與捲動(數十格)之實際需要
+let TIMES_MAX = 1000
+
+//toTimes, 決定送出幾次實體輸入之參數(count、amount): 未給(undefined、null)取預設, 數字字串轉為數值, 給了而非0至TIMES_MAX之整數即拒絕(不取預設)
 function toTimes(v, def, name) {
     if (v === undefined || v === null) {
         return def
     }
-    if (!iseint(v, { min: 0 })) {
-        throw new Error(`invalid ${name}: must be a non-negative integer`)
+    if (!iseint(v, { min: 0, max: TIMES_MAX })) {
+        throw new Error(`invalid ${name}: must be an integer from 0 to ${TIMES_MAX}`)
     }
     return cint(v)
 }
@@ -129,8 +147,8 @@ function toCoord(v, name) {
  * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
  * @param {Number|String} y 輸入螢幕Y座標，同x
  * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
- * @param {Integer|String} [count=1] 輸入點擊次數，非負整數(收數字字串)，預設1，未給或null取預設，給了而無效即拒絕
- * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(座標與次數之訊息不含給定值)
+ * @param {Integer|String} [count=1] 輸入點擊次數，0至1000之整數(收數字字串；上限避免單次呼叫長時間霸占滑鼠，更多次請分次呼叫)，預設1，未給或null取預設，給了而無效或超出範圍即拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(訊息不含給定值)
  */
 async function mouseClick(x, y, button = 'left', count = 1) {
     let px = toCoord(x, 'x')
@@ -183,8 +201,8 @@ async function mouseDrag(x1, y1, x2, y2, button = 'left') {
  * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
  * @param {Number|String} y 輸入螢幕Y座標，同x
  * @param {String} direction 輸入方向字串，'up'、'down'、'left'或'right'(不分大小寫)，必須參數，其餘拒絕
- * @param {Integer|String} [amount=3] 輸入捲動格數，非負整數(收數字字串)，預設3，未給或null取預設，給了而無效即拒絕
- * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、方向或格數無效時reject，先於任何滑鼠動作(座標與格數之訊息不含給定值)
+ * @param {Integer|String} [amount=3] 輸入捲動格數，0至1000之整數(收數字字串；上限同mouseClick之count)，預設3，未給或null取預設，給了而無效或超出範圍即拒絕
+ * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、方向或格數無效時reject，先於任何滑鼠動作(訊息不含給定值)
  */
 async function mouseScroll(x, y, direction, amount = 3) {
     let px = toCoord(x, 'x')

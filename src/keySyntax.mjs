@@ -6,8 +6,8 @@
 //   'Return'      -> '{Enter}'
 //   'super+l'     -> '#l'
 
+import trim from 'lodash-es/trim.js'
 import isestr from 'wsemi/src/isestr.mjs'
-import sep from 'wsemi/src/sep.mjs'
 
 
 let MODIFIERS = {
@@ -67,14 +67,27 @@ for (let i = 1; i <= 24; i++) {
 }
 
 
+//pick, 只認表之自有屬性(不採原型鏈上之'constructor'、'__proto__'、'toString'等同名鍵), 無則回傳undefined
+let pick = (tbl, k) => {
+    if (Object.prototype.hasOwnProperty.call(tbl, k)) {
+        return tbl[k]
+    }
+    return undefined
+}
+
+
 function xdotoolToAhk(input) {
     if (!isestr(input)) {
-        throw new Error(`xdotoolToAhk: invalid input: ${input}`)
+        throw new Error(`xdotoolToAhk: invalid input: must be a non-empty string`)
     }
 
-    let tokens = sep(input, '+') //以'+'分割後去頭尾空白, 略過空段
-    if (tokens.length === 0) {
+    //以'+'分割後各段去頭尾空白, 不略過空段(如'ctrl+'、'ctrl++a'之空段使主鍵或修飾鍵被悄悄改成別的按鍵)
+    let tokens = input.split('+').map((v) => trim(v))
+    if (tokens.every((v) => v === '')) {
         throw new Error(`xdotoolToAhk: empty input`)
+    }
+    if (tokens.some((v) => v === '')) {
+        throw new Error(`xdotoolToAhk: invalid input: must be keys joined by '+' without empty segments`)
     }
 
     let mainKey = tokens[tokens.length - 1]
@@ -82,9 +95,9 @@ function xdotoolToAhk(input) {
 
     let prefix = ''
     for (let m of mods) {
-        let p = MODIFIERS[m.toLowerCase()]
+        let p = pick(MODIFIERS, m.toLowerCase())
         if (!p) {
-            throw new Error(`xdotoolToAhk: unknown modifier: ${m}`)
+            throw new Error(`xdotoolToAhk: unknown modifier`)
         }
         prefix += p
     }
@@ -95,7 +108,7 @@ function xdotoolToAhk(input) {
         mainAhk = mainKey
     }
     else {
-        let special = SPECIALS[mainKey.toLowerCase()]
+        let special = pick(SPECIALS, mainKey.toLowerCase())
         if (special) {
             mainAhk = `{${special}}`
         }

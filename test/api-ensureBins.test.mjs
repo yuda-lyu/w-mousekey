@@ -469,10 +469,11 @@ describe(`ensureBins wiring in w-mousekey`, function() {
     }
 
     //startRec, 啟動recScp(永不結束, 須process.exit, 故不等待)並等到它啟動AutoHotkey; 移除它登記之Ctrl+C處理(測試中不得留下)
+    //替身行程被afterEach終止後, recScp依規則R13-3以固定詞彙reject(錄製行程於Ctrl+C之前結束), 故接住之: 否則成為未處理之rejection(opencv.js之處理器會將其改拋而使整個mocha行程中止)
     let startRec = async () => {
         let before = process.listeners('SIGINT')
         let n = calls.length
-        recScp(path.join(tmpRoot, 'ensureBins-wiring-rec.json'))
+        recScp(path.join(tmpRoot, 'ensureBins-wiring-rec.json')).catch(() => {})
         let t0 = Date.now()
         while (calls.length === n && Date.now() - t0 < 20000) {
             await new Promise((resolve) => setTimeout(resolve, 20))

@@ -216,15 +216,14 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual(drags, [])
         })
 
-        it('threshold(是否點擊之閘門): 數字字串轉為數值; null取預設0.9; 給了而非有效數字即拒絕, 不截圖不點擊', async function () {
+        it('threshold(是否點擊之閘門): 數字字串轉為數值; null取預設0.9; 給了而非有效數字或超出-1至1即拒絕, 不截圖不點擊', async function () {
             //spec K4: '0.5'作為0.5; 目標圖在畫面上時通過
             assert.strictEqual(await ckPic('target', base({ threshold: '0.5', withClick: false })), true)
-            //spec K4: '1.5'高於任何相似度, 不通過
-            assert.strictEqual(await ckPic('target', base({ threshold: '1.5', withClick: false })), false)
             //spec §11: 決定是否送出實體輸入之鍵, 給了而無效即拒絕
-            for (let v of [Infinity, true, 'abc', '', {}]) {
+            //spec 範圍(相似度之值域為-1至1, 範圍外恆通過或恆不通過): 超出範圍者(含誤用百分比之90)拒絕
+            for (let v of [Infinity, true, 'abc', '', {}, '1.5', 2, 90, -1.0000001, '-5']) {
                 shots = []
-                await assert.rejects(() => ckPic('target', base({ threshold: v })), { message: 'invalid opt.threshold: must be a valid number' }, `threshold=${typeof v}:${String(v)}`)
+                await assert.rejects(() => ckPic('target', base({ threshold: v })), { message: 'invalid opt.threshold: must be a number from -1 to 1' }, `threshold=${typeof v}:${String(v)}`)
                 assert.deepStrictEqual([shots, clicks], [[], []])
             }
             //spec V5: null視為未給(不得當0): 畫面無目標圖時不通過
@@ -313,8 +312,19 @@ describe('opt值之檢測與轉換', function () {
         it('fdTmp(寫入目標)給了而無效即拒絕, 先於任何截圖、寫入與滑鼠動作; 訊息不回顯輸入值', async function () {
             await inFixture(async () => {
                 //spec dspec §11: 決定寫入目標之路徑opt給了而無效即拒絕(V19、K9、V17)
-                for (let v of [5, '', 'a\0b', true, {}]) {
-                    await assert.rejects(() => ckPic('target', base({ fdTmp: v })), { message: 'invalid opt.fdTmp: must be a non-empty string without NUL characters' }, `fdTmp=${typeof v}`)
+                //1146⑫/MK5: 經rd.strictPath(chkPath之單一實作), 訊息為其V19字串; 純空白(含全形空白)亦拒絕(path.resolve後成為名稱為空白之資料夾)
+                let wants = [
+                    [5, 'invalid opt.fdTmp: must be a non-empty string'],
+                    ['', 'invalid opt.fdTmp: must be a non-empty string'],
+                    [true, 'invalid opt.fdTmp: must be a non-empty string'],
+                    [{}, 'invalid opt.fdTmp: must be a non-empty string'],
+                    ['a\0b', 'invalid opt.fdTmp: must not contain a NUL character'],
+                    ['   ', 'invalid opt.fdTmp: must be a non-blank string'],
+                    ['　', 'invalid opt.fdTmp: must be a non-blank string'],
+                    ['\t\n', 'invalid opt.fdTmp: must be a non-blank string'],
+                ]
+                for (let [v, message] of wants) {
+                    await assert.rejects(() => ckPic('target', base({ fdTmp: v })), { message }, `fdTmp=${typeof v}:${JSON.stringify(v)}`)
                 }
                 assertNoAction()
             })
@@ -354,6 +364,10 @@ describe('opt值之檢測與轉換', function () {
                     //spec 主控裁示(第906項): 決定比對對象之鍵給了而無效即拒絕(dspec §11 K3例外、S1只收原始字串); 訊息固定、不含給定值(K9、V19)
                     await assert.rejects(() => ckPic('target', base({ fdTar: v })), { message: 'invalid opt.fdTar: must be a non-empty string' }, label(v))
                 }
+                //1146⑫/MK5: 經rd.strictPath, 純空白與含NUL亦拒絕(單一實作chkPath之訊息)
+                for (let [v, message] of [['   ', 'invalid opt.fdTar: must be a non-blank string'], ['　', 'invalid opt.fdTar: must be a non-blank string'], ['a\0b', 'invalid opt.fdTar: must not contain a NUL character']]) {
+                    await assert.rejects(() => ckPic('target', base({ fdTar: v })), { message }, `fdTar=${JSON.stringify(v)}`)
+                }
                 assert.deepStrictEqual([shots, clicks, drags], [[], [], []])
             }
             finally {
@@ -385,6 +399,27 @@ describe('opt值之檢測與轉換', function () {
             }
             finally {
                 process.chdir(cwd)
+            }
+        })
+
+        it('fdTmp: 未給與null取預設\'./_tmp\'(以工作目錄下建夾並寫入截圖與標示圖為證)', async function () {
+            let cwd = process.cwd()
+            let fdDefault = path.join(dir, '_tmp')
+            process.chdir(dir)
+            try {
+                for (let v of [undefined, null]) {
+                    rmTree(fdDefault)
+                    clicks = []
+                    //spec V5: 未給與null取預設'./_tmp'(此工作目錄下為夾具之_tmp夾, 照常比對並點擊, 產物寫入該夾)
+                    assert.strictEqual(await ckPic('target', base({ fdTmp: v })), true, label(v))
+                    assert.deepStrictEqual(clicks, [[160, 110]], label(v))
+                    assert.ok(fs.existsSync(path.join(fdDefault, 'target.all.png')), `${label(v)}: 截圖須寫入./_tmp`)
+                    assert.ok(fs.existsSync(path.join(fdDefault, 'target.det.png')), `${label(v)}: 標示圖須寫入./_tmp`)
+                }
+            }
+            finally {
+                process.chdir(cwd)
+                rmTree(fdDefault)
             }
         })
     })
@@ -482,12 +517,19 @@ describe('opt值之檢測與轉換', function () {
             //相似度固定0.5: 以是否通過分辨門檻之採用值
             useStubCompare(0.5)
             let pass = async (v) => ckPic('target', base({ threshold: v, withClick: false }))
+            //範圍之界(含界值-1、1)照收: -1恆通過(相似度0.5高於-1)、1不通過
             for (let v of [0.4, '0.4', ' .4 ', -1, '-1']) {
                 assert.strictEqual(await pass(v), true, `threshold=${tag(v)}`)
             }
-            for (let v of [0.6, '0.6', 1, '2']) {
+            for (let v of [0.6, '0.6', 1, '1', '0.99']) {
                 assert.strictEqual(await pass(v), false, `threshold=${tag(v)}`)
             }
+            //spec 範圍: 界外一律拒絕(原'2'恆不通過、-5恆通過), 不截圖
+            shots = []
+            for (let v of [2, '2', 1.0000001, '1.0000001', -1.0000001, '-5', 90, '-1e3']) {
+                await assert.rejects(() => pass(v), { message: 'invalid opt.threshold: must be a number from -1 to 1' }, `threshold=${tag(v)}`)
+            }
+            assert.deepStrictEqual(shots, [])
             //spec V5: 未給與null取預設0.9, 且門檻為嚴格大於: 以相似度略高於0.9與恰為0.9兩點釘住採用值
             for (let v of [null, undefined]) {
                 useStubCompare(0.9000001)
@@ -499,7 +541,7 @@ describe('opt值之檢測與轉換', function () {
             useStubCompare()
             clear()
             for (let v of badNum.filter((x) => x !== null && x !== undefined)) {
-                await assert.rejects(() => pass(v), { message: 'invalid opt.threshold: must be a valid number' }, `threshold=${tag(v)}`)
+                await assert.rejects(() => pass(v), { message: 'invalid opt.threshold: must be a number from -1 to 1' }, `threshold=${tag(v)}`)
             }
             assert.deepStrictEqual(shots, [])
         })
@@ -730,18 +772,32 @@ describe('opt值之檢測與轉換', function () {
             assert.deepStrictEqual({ ...rec.events.find((e) => e.type === 'step') }, { type: 'step', sp: 1, rp: 1, step: 1, x: 5, y: -6 })
             //spec K6: 非安全整數無效, x、y為必須值故拋錯
             clicksR = []
-            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: Infinity, y: 2 }] }')), /invalid x\[Infinity\]/)
-            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: 1, y: \'0x10\' }] }')), /invalid y\[0x10\]/)
-            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: true, y: 2 }] }')), /invalid x\[true\]/)
+            //spec dspec K9、V19: 訊息以腳本與步驟之序號定位, 固定詞彙且不含給定值
+            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: Infinity, y: 2 }] }')), { message: 'invalid script[0].steps[0].x: must be a safe integer' })
+            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: 1, y: \'0x10\' }] }')), { message: 'invalid script[0].steps[0].y: must be a safe integer' })
+            await assert.rejects(() => runScp(writeScript('{ steps: [{ x: true, y: 2 }] }')), { message: 'invalid script[0].steps[0].x: must be a safe integer' })
             //x、y皆同: 缺鍵、null、非整數、非有限、非安全整數、非十進位字串一律拒絕
             for (let key of ['x', 'y']) {
                 let other = key === 'x' ? 'y' : 'x'
-                await assert.rejects(() => runScp(writeScript(`{ steps: [{ ${other}: 2 }] }`)), new RegExp(`invalid ${key}\\[`), `${key}缺鍵`)
+                await assert.rejects(() => runScp(writeScript(`{ steps: [{ ${other}: 2 }] }`)), { message: `invalid script[0].steps[0].${key}: must be a safe integer` }, `${key}缺鍵`)
                 for (let v of ['null', 'NaN', '-Infinity', '1.5', '1152921504606846976', '\'abc\'', '\'\'', 'false']) {
-                    await assert.rejects(() => runScp(writeScript(`{ steps: [{ ${key}: ${v}, ${other}: 2 }] }`)), new RegExp(`invalid ${key}\\[`), `${key}=${v}`)
+                    await assert.rejects(() => runScp(writeScript(`{ steps: [{ ${key}: ${v}, ${other}: 2 }] }`)), { message: `invalid script[0].steps[0].${key}: must be a safe integer` }, `${key}=${v}`)
                 }
             }
             assert.deepStrictEqual(clicksR, [])
+        })
+
+        it('步驟之x、y無效: 訊息帶腳本與步驟之序號(從0起), 不含給定值', async function () {
+            //spec dspec K9: 位置與期望已足以定位, 不回顯值; 第2個腳本之第2步驟無效時, 先前之步驟已依序點擊(逐步檢測之既有行為)
+            await assert.rejects(
+                () => runScp(writeScript('[{ steps: [{ x: 1, y: 2 }] }, { steps: [{ x: 3, y: 4 }, { x: \'SECRET99\', y: 5 }] }]')),
+                (err) => {
+                    assert.strictEqual(err.message, 'invalid script[1].steps[1].x: must be a safe integer')
+                    assert.ok(!err.message.includes('SECRET99'), '訊息不得回顯給定值')
+                    return true
+                }
+            )
+            assert.deepStrictEqual(clicksR, [[1, 2], [3, 4]])
         })
 
         it('步驟delay: 數字字串轉為數值; Infinity與超出計時上限視為0(不等待)', async function () {
@@ -784,23 +840,33 @@ describe('opt值之檢測與轉換', function () {
             if (restoreBin) restoreBin()
         })
 
-        let runChild = (fp) => cp.spawnSync(process.execPath, [path.join(toolsDir, 'recScpChild.mjs'), fp], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
+        let runChild = (fp, mode) => cp.spawnSync(process.execPath, [path.join(toolsDir, 'recScpChild.mjs'), fp, ...(mode ? [mode] : [])], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
 
         it('寫入成功: 離開碼0, 檔內為錄得之步驟', function () {
             let fp = path.join(dir, 'rec-ok.json')
             let r = runChild(fp)
             assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
-            let j = JSON.parse(fs.readFileSync(fp, 'utf8'))
+            let text = fs.readFileSync(fp, 'utf8')
+            let j = JSON.parse(text)
             assert.deepStrictEqual(j.steps.map((s) => [s.x, s.y]), [[10, 20], [30, 40]])
+            //spec: 腳本檔供人閱讀與編修, 以縮排格式(useFormat)寫出, 非單行
+            assert.ok(text.startsWith('{\n  "steps": [\n'), text)
+            //spec: Ctrl+C之處理須終止錄製行程(父行程結束後替身不會自行消失, 於AutoHotkey即為殘留之常駐行程)
+            assert.ok(r.stdout.includes('[child] stub-killed=true'), r.stdout)
         })
 
-        it('寫入失敗(目標為既有資料夾): 離開碼非0並於stderr說明, 不得無聲成功', function () {
+        it('寫入失敗(錄製期間目標被換成資料夾): 離開碼非0並於stderr說明, 不得無聲成功', function () {
+            //入口檢查(MK3)時fp尚不存在而通過; 錄完收到Ctrl+C之前子行程於fp建立資料夾, 寫檔必失敗(既有資料夾於入口即被拒絕, 另見unit-recScpGuard)
             let fp = path.join(dir, 'rec-fail-dir')
-            fs.mkdirSync(fp, { recursive: true })
-            let r = runChild(fp)
+            fs.rmSync(fp, { recursive: true, force: true })
+            let r = runChild(fp, 'mkdir-at-stop')
             //spec M8: 寫檔失敗改為非0離開
             assert.strictEqual(r.status, 1, `${r.stdout}${r.stderr}`)
             assert.ok(/recScp: failed to write the script file/.test(r.stderr), r.stderr)
+            //spec: 有錯誤碼時附於括號內(固定詞彙之碼, 不含原生訊息與路徑), 供判讀失敗原因
+            assert.ok(/recScp: failed to write the script file \([A-Z][A-Z0-9_]+\)\r?\n$/.test(r.stderr), r.stderr)
+            assert.ok(r.stdout.includes('[child] stub-killed=true'), r.stdout)
+            assert.ok(fs.statSync(fp).isDirectory(), '夾具之前提: 寫檔失敗時目標為資料夾')
         })
     })
 })

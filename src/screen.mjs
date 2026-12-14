@@ -18,15 +18,30 @@ let _shotSeq = 0
 
 
 /**
- * @param {Object} opt
- * @param {Function} opt.screenshot - async () => Buffer(png), 回傳整個畫面的PNG Buffer
+ * 注入外部之截圖函數，取代內建之截圖實作
+ *
+ * 未給(undefined、null)opt、未給或null之screenshot視為未注入(不改變現況)；screenshot給了而非函數即拒絕(不靜默忽略)；screenshot只讀一次(檢測之值即儲存之值)，讀取範圍不收窄(繼承屬性與類別實例上之函數照舊採用)；注入後無法還原
+ *
+ * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Function} [opt.screenshot] 輸入截圖函數 async () => Buffer(png)，回傳整個畫面的PNG Buffer，未給取內建截圖
  */
 function init(opt = {}) {
-    let fn = opt.screenshot //只讀一次: 檢測之值即儲存之值
-    if (isfun(fn)) {
-        _externalScreenshot = fn
-        _initialized = true
+
+    //opt為null(預設值只擋undefined)視為未給
+    if (opt === null) {
+        return
     }
+
+    let fn = opt.screenshot //只讀一次: 檢測之值即儲存之值
+    if (fn === undefined || fn === null) {
+        return
+    }
+    if (!isfun(fn)) {
+        throw new Error('invalid opt.screenshot: must be a function')
+    }
+
+    _externalScreenshot = fn
+    _initialized = true
 }
 
 

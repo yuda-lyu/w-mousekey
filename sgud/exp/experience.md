@@ -2,6 +2,17 @@
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
 
+## 2026-12-14 名稱、`recScp(fp)`、`keySyntax`、腳本內容之檢測(mk1168;規則 R13)
+
+- **陣列檢測先查 wsemi 之 `chkValues`**:`waitPics`／`ckPics` 之 `names` 首版自寫了約 40 行之 `getNames`(讀長度、逐元素 try/catch、`isarr1`),事後才發現 wsemi 1.9.113 已有 `chkValues(vs, 'S1', name, { nonEmpty: true })`(dspec〈資料陣列〉:容器 `Array.isArray`、長度可信核對、元素以自有屬性描述讀取而不呼叫存取器、空洞無效、遇第一個無效元素即停、回傳新陣列為快照),改後剩約 10 行(再逐一 `chkPath(…,{segment:true})`);陣列元素為路徑段者無對應 kind,故兩段式.查既有函數之入口:`ls node_modules/wsemi/src | grep -i -E "^(chk|is)"`,不只看 README.
+- **`isearr` 之 `[null]` 陷阱**:`isearr([null])`、`isearr([''])` 為真(視為空),`[null,null]` 卻為假;以它判「無內容」會把 `[null]` 靜默略過、`[null,null]` 放行到後面才拋非預期錯誤.判資料陣列一律 `isarr1` 加元素種類檢測(dspec A1).
+- **先紅後綠遇行程崩潰**:修前版對「執行檔不存在」之 `spawn` 因無 `'error'` 監聽,未處理之 `'error'` 事件使整個 mocha 行程以離開碼 7 崩潰,無逐案報告.分類記為「crash(即缺陷本身)」,再以排除該 3 案之 `--grep -i` 重跑取得其餘案逐案之紅綠.測 `recScp` 一律用假執行檔(`test/tools/stubRec.mjs`)或注入之 `spawn` 替身,不啟動真實 AutoHotkey.
+- **`recScp` 既有資料夾為 `fp`**:入口拒絕後,原「錄完才寫檔失敗」之晚失敗案無法再由資料夾 `fp` 觸發;改以子行程模式 `mkdir-at-stop`(於收到停止前才建同名資料夾)保留晚失敗之覆蓋.
+- **`mutcheck` 中途停止後之還原**:`TaskStop` 停掉後,被變異之檔可能留著一處變異(本輪 `src/ckPics.mjs` 留下 `i = 1`);以 `cmp` 對 `<out>/orig/` 逐檔核對、手動還原.**之後才執行 `mutcheck --restore <out>`**——它依 journal 把範圍內全部檔還原為「該次開跑時之原檔」,會**覆蓋停止期間對 `src/` 所做之編輯**(本輪即因此把剛改寫之 `src/getNames.mjs` 退回舊版,幸有內容在手可重寫).要改 `src/` 時,先 `--restore`(或確認已無變異)、再改,不在兩者之間改.
+- **改某函數之失敗行為後,先 Grep 全部測試檔(含 `api-`)對該函數之行程內呼叫**:`recScp` 增 `'exit'` 監聽後,舊行為「提前結束即無聲掛住」變為 reject;`api-ensureBins` 之 `startRec` 不等待也不接住其 Promise,替身行程於 `afterEach` 被終止後成為未處理之 rejection.因 `@techstark/opencv-js`(由 `ckPic` 載入)之 `unhandledRejection` 處理器將其改拋,**整個 mocha 行程中止**(全套載入該檔後即結束,離開碼 7,只見 `abort(Error: …)`,無逐案失敗),且只在全套(已載入 opencv)才現形,單檔跑 `unit-recScpGuard` 與 `unit-optValues` 皆綠.修在測試夾具(`startRec` 接住),不改 `src/`.本輪首次全套才發現,應於動工前 Grep `recScp\(` 全測試目錄(Step 2 第 6 點②).
+- **測試內之未處理 rejection 會使整個 mocha 行程中止**(載入 `ckPic` 即載入 `opencv.js`,其 `unhandledRejection` 處理器改拋):被測之 `recScp` 在正向對照案中被變異而 reject、案內尚未掛處理器時,mutcheck 只得「killed(crash-only)」(無具名失敗案).凡 `let p = recScp(...)` 先等別的事件(如 `waitSpawn`)再 `settle(p)` 者,須在建立後**即刻**掛處理器(`unit-recScpGuard` 之 `waitSpawn(n, p)` 同時接住並於 spawn 前落定時失敗),使缺陷現形為具名斷言失敗.判讀 mutcheck:摘要行 `crash-only N` 不為 0 時,逐一以 `--rerun --status killed --ids` 重跑並看 `last-run.log` 末端是否為 `abort(`／未處理之錯誤.
+- **預設值之變異靠「未給」案擊殺**:`rd.strictPath('fdTmp', './_tmp', …)` 之預設改為 `undefined` 時,沿用 `fdTmp: tmpDir` 之輸入矩陣全不受影響;須以夾具為工作目錄(`process.chdir`)、未給 `fdTmp`,斷言產物落在 `./_tmp/`.`modeCompare` 之預設則為等價(唯一使用處 `=== 'color'`).
+
 ## 2026-12-11 座標、`fdTar`／`modeCompare` 改為無效即拒絕;測試清理之刪除帶重試(mk906;規則 R10、R12)
 
 - **正向對照另立 `it`**:先紅後綠要求「正向對照於修前與修後皆綠」,與變更之斷言放同一個 `it` 時,修前整案紅,證不了正向對照本身於修前即綠;拆成獨立之 `it` 才能逐案列出修前紅／修後綠.

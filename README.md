@@ -24,7 +24,7 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| mousekey.init | opt, opt.moukey |  |
+| mousekey.init | [opt], [opt.moukey] | 注入外部之滑鼠鍵盤動作函數，取代內建之AutoHotkey實體輸入 |
 | mousekey.mouseClick | x, y, [button], [count] | 於螢幕座標(x, y)點擊滑鼠 |
 | mousekey.mouseDblClick | x, y, [button] | 於螢幕座標(x, y)雙擊滑鼠 |
 | mousekey.mouseDrag | x1, y1, x2, y2, [button] | 自螢幕座標(x1, y1)拖曳至(x2, y2) |
@@ -32,10 +32,11 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 | mousekey.sendChar | char | 送出單一字元之純文字(SendText) |
 | mousekey.sendString | str | 送出純文字字串(SendText) |
 | mousekey.sendCombo | combo | 送出組合鍵 |
-| screen.init | opt, opt.screenshot |  |
+| screen.init | [opt], [opt.screenshot] | 注入外部之截圖函數，取代內建之截圖實作 |
 | ckPic | name, [opt], [opt.fdTar], [opt.fdTmp], [opt.modeCompare], [opt.x], [opt.y], [opt.width], [opt.height], [opt.threshold], [opt.withClick], [opt.withDrag], [opt.dx] | 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳 |
 | waitPics | names, [opt], [opt.numMax], [opt.timeDelay], [opt.onTrace] | 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束 |
 | runScp | inputFile, [opt], [opt.onTrace] | 讀取腳本檔並依序執行滑鼠點擊步驟 |
+| recScp | fp | 錄製滑鼠左鍵點擊並於Ctrl+C時寫成腳本檔(供runScp執行) |
 | ensureBins | [opt] | 取得本套件之外部執行檔(AutoHotkey64.exe、z*.ahk腳本、screenCapture_*.exe): 首次使用時下載(或自鏡像取得)並以bin/manifest.json之SHA-256與大小校驗, 之後自快取取得(亦校驗) |
 
 <!-- wpt:api:end -->
@@ -207,26 +208,27 @@ catch (err) {
 
 | 入口 | 參數 | 有效值 | 原本之行為 |
 |---|---|---|---|
-| `mouseClick` / `mouseScroll` | `count` / `amount` | 非負整數(收數字字串) | 原值字串化交 AutoHotkey 解讀(`null` 為字串 `null`,現取預設) |
+| `mouseClick` / `mouseScroll` | `count` / `amount` | 0 至 1000 之整數(收數字字串;上限避免單次呼叫長時間霸占滑鼠,更多次請分次呼叫) | 原值字串化交 AutoHotkey 解讀(`null` 為字串 `null`,現取預設);無上限(最大可至 9.0e15 次) |
 | `mouseClick` / `mouseDblClick` / `mouseScroll` / `mouseDrag` | 座標 `x`、`y`(`mouseDrag` 為 `x1`、`y1`、`x2`、`y2`) | 有效數字:數值或數字字串(可含頭尾空白、科學記號),可為小數、負數(多螢幕之座標可為負);數字字串以**轉換後之數值**送出(`' 12 '` 送 `12`、`'1e1'` 送 `10`);必須參數,`undefined`、`null`、`''`、`NaN`、`Infinity`、布林、BigInt 亦拒絕 | 原值字串化交 AutoHotkey 解讀:空字串等可能被當成未給而於目前游標處點擊(依 AutoHotkey `Click` 之參數規則推定,未實跑) |
 | `sendChar` / `sendString` / `sendCombo` | 內容(`char` / `str` / `combo`) | 字串(含空字串;`sendCombo('')` 之 AutoHotkey 路徑照舊拒絕)或有限數字;`undefined`、`null` 亦拒絕 | 任意值字串化後送出,`sendString(undefined)` 會鍵入 `undefined` 字樣 |
 | `ckPic`(`ckPics`、`waitPics` 經之) | `x`、`y`;`width`、`height` | 非負整數;正整數(收數字字串) | 數字字串、`null` 與其他無效值由截圖裁切拋錯、不點擊(現收數字字串,`null` 取預設) |
 | 同上 | `dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2` | 有效數字(收數字字串) | 原值直接相加後交 AutoHotkey:`dx: '5'` 成字串串接而點到錯誤位置 |
 | `ckPic`(`ckPics`、`waitPics` 經之) | `withClick`、`withDrag` | `true`、`false` | 依真假值:`'false'` 會點擊、拖曳;`0`、`null` 不點擊(`null` 現取預設 `true`,要不點擊請給 `false`) |
-| 同上 | `threshold` | 有效數字(收數字字串) | `null` 當 0(相似度大於 0 即點擊);非數字字串永不通過 |
-| 同上 | `fdTmp`(截圖寫入夾) | 非空字串 | 非字串或空字串改用 `./_tmp` |
-| 同上 | `fdTar`(目標圖所在夾,決定比對之對象) | 非空字串(資料夾不存在照舊拒絕) | 非字串或空字串改用 `./pic`(工作目錄下另有 `./pic` 時以另一批範本比對而點擊) |
+| 同上 | `threshold` | -1 至 1 之有效數字(收數字字串;相似度之值域,灰階為 -1 至 1、彩色為 0 至 1) | `null` 當 0(相似度大於 0 即點擊);非數字字串永不通過;範圍外之值恆通過(如 `-5`)或恆不通過(如誤用百分比之 `90`) |
+| 同上 | `fdTmp`(截圖寫入夾) | 非空、非純空白(含全形空白)且不含 NUL 之字串 | 非字串或空字串改用 `./_tmp`;純空白、含 NUL 者照用(於工作目錄下建出名稱為空白之資料夾,或於建夾時才失敗) |
+| 同上 | `fdTar`(目標圖所在夾,決定比對之對象) | 非空、非純空白且不含 NUL 之字串(資料夾不存在照舊拒絕) | 非字串或空字串改用 `./pic`(工作目錄下另有 `./pic` 時以另一批範本比對而點擊);純空白、含 NUL 者照用 |
 | 同上 | `modeCompare`(比對方式) | `'gray'`、`'color'` | 其餘值(含 `'Color'`、`'GRAY'`)改用灰階(可能點到同形異色之目標) |
 | `waitPics` | `numMax` | 非負安全整數(收數字字串);**`Infinity` 不再代表無限** | `Infinity` 輪詢到找到為止;`'abc'` 為 0 輪 |
 | `runScp` 之腳本 | `repeat` | 安全整數,負數代表無限重複;**`Infinity` 不再代表無限** | 非整數取 1 照樣點擊;全部腳本物件現於任何點擊前檢測完 |
 
-- 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be a non-negative integer`、`invalid x: must be a valid number`(座標,名稱依參數)、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`(如 `invalid opt.modeCompare: must be one of 'gray', 'color'`、`invalid opt.fdTar: must be a non-empty string`)、`invalid script[<序號>].repeat: must be a safe integer`.
+- 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be an integer from 0 to 1000`、`invalid x: must be a valid number`(座標,名稱依參數)、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`(如 `invalid opt.modeCompare: must be one of 'gray', 'color'`、`invalid opt.fdTar: must be a non-empty string`)、`invalid script[<序號>].repeat: must be a safe integer`.
 - 座標先於點擊次數、按鈕與方向檢測;合法之數值座標(含小數、負數)送出之內容不變,標準寫法之數字字串(如 `'7'`、`'-3'`)轉值後字串化亦同原字串,僅含空白、科學記號、正號等之寫法改以數值送出.
 - `waitPics`、`ckPics` 轉傳之 `fdTar`、`modeCompare` 由 `ckPic` 檢測:無效時於第 1 輪之首次 `ckPic`、任何截圖之前拒絕(`waitPics` 之 `onTrace` 收到 `round`、`error`).
 - `dx1`～`dy2` 即使 `withDrag` 為 `false`、`dx`／`dy` 即使 `withClick` 為 `false`,給了無效值仍拒絕.
 - `ckPic` 建立 `fdTmp` 失敗(如該路徑為既有檔案)時於截圖前 reject `ckPic: failed to create the folder of opt.fdTmp`(原忽略結果,截圖後寫檔才失敗);指向資料夾之目錄連結照舊可用.
 - `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).
-- `mousekey.init`、`screen.init` 之函數鍵只讀一次;可採用之物件不變(含繼承屬性與類別實例).
+- `mousekey.init`、`screen.init` 之函數鍵只讀一次;可採用之物件不變(含繼承屬性與類別實例).`init(null)` 視為未給(原拋 `TypeError`);`moukey`、`screenshot` 給了而非函數即拒絕(同步拋 `invalid opt.moukey: must be a function`、`invalid opt.screenshot: must be a function`;原靜默忽略,使本應由替身接手之動作落到真實之滑鼠鍵盤與截圖),未給、`null`、`undefined` 為未注入,已注入者不變.
+- `mouseClick`、`mouseDblClick`、`mouseDrag` 之 `button`、`mouseScroll` 之 `direction` 只收原始字串(不分大小寫);陣列、`String` 包裝物件、自訂 `toString` 之物件等(原經 `String()` 轉換而放行)改為拒絕,訊息為固定詞彙 `invalid button: must be one of 'left', 'right', 'middle'`、`invalid direction: must be one of 'up', 'down', 'left', 'right'`(原 `unknown button: <值>`、`unknown direction: <值>` 回顯給定值).
 
 ### 其他數值與布林之檢測與轉換
 
@@ -234,9 +236,16 @@ catch (err) {
 
 - 數值收數字字串(可含頭尾空白、科學記號)並**使用轉換後之值**:`ckPic` 之 `x`、`y`、`width`、`height`、`threshold`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`,`waitPics` 之 `numMax`、`timeDelay`,`compare` 之 `drawBorderWidth`、`drawCircleRadius`,腳本(`runScp`)之 `repeat`、`x`、`y`、`delay`.原本 `dx: '5'` 會與中心座標做字串串接而點到錯誤位置.
 - 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`.(`ckPic` 之 `fdTar`、`modeCompare` 已改為給了而無效即拒絕,見上表.)
-- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`ckPics([])` 未呼叫 `ckPic`,`waitPics` 之 `numMax: 0` 亦未呼叫,二者不檢 `ckPic` 之鍵.`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).
-- 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯);`delay` 非 0~2147483647 之整數取 0.
+- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`waitPics` 之 `numMax: 0` 未呼叫 `ckPic`,不檢 `ckPic` 之鍵(`ckPics([])` 現於入口即拒絕,見下節).`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).
+- 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯,訊息為 `invalid script[<序號>].steps[<序號>].x: must be a safe integer`〔`y` 同〕,序號從 0 起,原 `invalid x[<值>]` 回顯給定值);`delay` 非 0~2147483647 之整數取 0.
 - `recScp` 寫腳本檔失敗時以離開碼 1 結束並輸出原因(原本離開碼 0、無任何訊息).
+
+### 名稱、檔案路徑、按鍵語法與腳本內容之檢測
+
+- **圖檔名稱**:`ckPic` 之 `name`、`waitPics`／`ckPics` 之 `names`(單一字串,或非空陣列且每個元素)須為單一路徑段之非空字串(不含路徑分隔字元、不為 `.`／`..`、不含控制字元與 `<>:"|?*`、尾端非點或空白、非 Windows 保留裝置名),否則於入口 reject(固定訊息 `invalid name: …`、`invalid names[<序號>]: …`、`invalid names: …`,不含給定值),先於任何輪次、截圖、寫檔與點擊.名稱組成 `{fdTar}/{name}.png` 與 `{fdTmp}/{name}.all.png`,原 `'../x'`、`'../pic/target'` 可使產物寫到 `fdTmp` 之外.`waitPics` 之 `names` 為非陣列(數字、物件、`Set` 等)者,原空轉 `numMax` 輪(預設約 90 秒)後回傳 `false`,現於入口 reject;`ckPics([])` 原回傳 `undefined`,現 reject.陣列與元素之判定同 wsemi `chkValues`(空洞、`[null]`、存取器元素、不可讀之陣列皆拒絕),檢測後使用其快照,其後改寫陣列不影響該次呼叫.
+- **`recScp(fp)`**:`fp` 須為可寫入之檔案路徑(非空字串、不含 NUL、非根或磁碟機代號、非以路徑分隔字元結尾、非 `.`／`..`、不為既有之資料夾),無效即 reject(`invalid fp: …`),先於取得執行檔、啟動錄製與錄製(原錄完才於寫檔失敗而錄製內容全失).錄製行程無法啟動(執行檔不存在、無權限)或於 Ctrl+C 之前即結束時,原 `'error'` 事件無人處理使行程崩潰、提前結束則無聲掛住;現 reject 固定詞彙 `recScp: failed to start the recording process (<錯誤碼>)`、`recScp: the recording process exited before the recording was stopped (code <離開碼>|signal <訊號>)`(不含原生錯誤之文字與路徑),不寫檔.
+- **`keySyntax.xdotoolToAhk`**:空段(`'ctrl+'`、`'ctrl+ +a'`、`'ctrl++v+'`)原被略過而悄悄改成別的按鍵,現拒絕(`xdotoolToAhk: invalid input: must be keys joined by '+' without empty segments`);修飾鍵與特殊鍵之查表只認自有屬性(原 `'constructor+v'` 取到 `Object.prototype` 之函數而繞過修飾鍵檢查,`'constructor'` 之輸出為函式原始碼字串);訊息為固定詞彙(`xdotoolToAhk: unknown modifier`,原回顯修飾鍵名稱).
+- **腳本(`runScp`)**:頂層為陣列者,每個元素須為一般物件,否則拒絕(`invalid script[<序號>]: must be an object`,先於任何點擊;原 `[null]` 被當成空陣列而靜默略過、`[null, null]` 卻通過並空跑);空陣列與非陣列非物件之內容仍為無內容(`no content found or empty script.`).
 
 ### 外部執行檔取得方式
 

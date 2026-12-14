@@ -18,6 +18,7 @@
 | R10 | 數值與布林之 opt 與腳本數值:經 wsemi `getOptReader`／`iseint`／`isenum` 檢測,**使用轉換後之值**;**決定實體輸入之是否、次數、位置、內容之參數與寫入目標:給了而無效即拒絕**,其餘給了而非該種類取預設,布林不轉換 | `test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs`,`test/unit-keySyntax.test.mjs` |
 | R11 | 測試要建目錄連結(junction／符號連結)者,經 `test/tools/dirLink.mjs`:Windows 沙箱之掛載資料夾內不能建,改於可建之位置;皆不能建即略過並寫明原因,不得靜默通過 | `test/unit-inputGuard.test.mjs`(`ckPic` 建 `fdTmp`) |
 | R12 | 測試清理之刪除一律經 `test/tools/rmTree.mjs`(遞迴、帶 `maxRetries`／`retryDelay`);R06 之 wsemi 統一版與刻意「非空即略過」者除外 | 盤點指令(`git grep -n --untracked "rmSync(" -- test`);全套 |
+| R13 | 使用者給之名稱／路徑／語法／腳本內容之檢測(mk1168):`name`／`names` 須為單一路徑段(`chkPath(…,{segment:true})`)、`names` 為非空字串陣列(`isarr1`＋逐元素檢測,不用 `isearr`)且於入口檢測並取快照(容器與元素經 wsemi `chkValues`);`recScp(fp)` 入口檢測且錄製行程 `error`／`exit` 由本身處理;`keySyntax` 自有屬性查表、空段拒收;`runScp` 腳本陣列與物件逐元素檢測;`threshold`／`count`／`amount` 有明定範圍;錯誤訊息用固定詞彙不回顯給定值 | `test/unit-nameGuard.test.mjs`,`test/unit-recScpGuard.test.mjs`,`test/unit-keySyntax.test.mjs`,`test/unit-runScpTrace.test.mjs`,`test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs` |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)
@@ -229,6 +230,29 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 **盤點指令**(可重跑):`git grep -n --untracked "rmSync(" -- test`(應只命中 `test/tools/rmTree.mjs` 與 `test/tools/loadTrial.mjs`);`git grep -n --untracked -E "unlinkSync|rmdirSync" -- test`(命中者逐一屬規則 3 之刻意不套).
 **站點全集**(2026-12-11):改經 `rmTree` 者 40 處(`api-ensureBins` 7、`unit-binManifest` 3、`unit-ckPic` 4、`unit-mousekey` 3、`unit-pwInstall` 4、`binEnv` 2、`unit-inputGuard`／`unit-loadTrial`／`unit-npmPack`／`unit-optValues`／`unit-runScpTrace`／`unit-waitPics`／`unit-waitPicsTrace` 各 2、`dirLink`／`unit-compare`／`unit-runScp` 各 1);刻意不套如規則 3.
 
+## R13 使用者給之名稱、路徑、語法與腳本內容之檢測(2026-12-14,mk1168,排程第 1168 項＋第 1146 項⑫之本套件站點)
+
+**規格(唯一真理源)**:主控跨套件規格 dspec〈輸入參數之檢測機制〉(K3 及其例外、K4 檢測之值即使用之值、K9／V20 訊息不回顯給定值、V19 訊息句型 `invalid <名>: must be <描述>`、V11 讀取一次、V17 檢測先於副作用、A1 陣列元素逐一檢測、O1 一般物件).本節只摘要,與 R10 並用(R10 管數值與布林之 opt,本節管「會組成路徑、會成為語法、會成為腳本內容」之使用者輸入).
+**why**:①`name`／`names` 原只判「非空字串」,而名稱組成 `{fdTar}/{name}.png`、`{fdTmp}/{name}.all.png`／`.det.png`:`'../x'`、`'a/b'`、`'C:\\x'`、保留裝置名使寫入落在 `fdTmp` 之外;`waitPics` 傳非陣列時於輪詢中空轉約 90 秒才失敗;`isearr([null])` 為假而 `isearr([null,null])` 為真(同類輸入判定不一),以它判腳本陣列使 `[null]` 整份被靜默視為無內容.②`recScp(fp)` 原於錄完後才發現 `fp` 無效,錄製內容全失;`spawn` 無 `'error'` 監聽,執行檔不存在時行程崩潰、提前結束時無聲掛住.③`keySyntax` 以 `obj[k]` 查表使 `'constructor'`、`'__proto__'`、`'toString'` 等繼承屬性被當成合法鍵,空段(`'ctrl++a'`)被靜默吃掉.
+**規則**:
+1. **名稱為單一路徑段**:`ckPic` 於入口 `chkPath(name,'name',{segment:true})`,無效即拋;`waitPics`／`ckPics` 經內部 `src/getNames.mjs`(不對外匯出)於 `getTrace` 之後、任何截圖、寫檔、輪詢、滑鼠鍵盤動作之前檢測並取**快照**:字串視為單一名稱之陣列(空字串亦然,由元素檢測拒絕);容器與元素以 wsemi `chkValues(names,'S1','names',{nonEmpty:true})` 判定(dspec〈資料陣列〉:元素以自有屬性描述讀取、不呼叫存取器、空洞視為 `undefined` 而無效、遇第一個無效元素即停、回傳新陣列為快照),再逐一 `chkPath(…,{segment:true})`;**不用 `isearr`**(它把 `[null]` 視為空),亦不自寫陣列走訪.訊息:`invalid names: must be a non-empty array`／`invalid names: must be a readable array`／`invalid names[i]: must be a non-empty string|a readable value`／`invalid name|names[i]: must be a single file or folder name (…)`,皆不含給定值.
+2. **`recScp(fp)` 入口檢測**:`chkPath(fp,'fp',{file:true})` 且 `fp` 不得為既有資料夾(`invalid fp: must be a file path`),先於 `ensureBins`、啟動錄製與錄製.
+3. **錄製行程之失敗由 `recScp` 本身處理**:`spawn` 同步拋錯、`child.on('error')`、`child.on('exit')`(Ctrl+C 處理開始前)皆以固定詞彙 reject:`recScp: failed to start the recording process (<CODE>)`／`recScp: the recording process exited before the recording was stopped (code N|signal SIG)`,`<CODE>` 只取 `^[A-Z][A-Z0-9_]{0,31}$` 之錯誤碼(不含原生訊息與路徑);失敗時移除 `SIGINT` 監聽、終止子行程、**不寫檔**.Ctrl+C 之流程(寫檔失敗離開碼 1、成功 0)不變.測試一律以替身執行檔或注入之 `spawn` 替身,不啟動真實 AutoHotkey.
+4. **`keySyntax`(`xdotoolToAhk`)**:查表只認自有屬性(`Object.prototype.hasOwnProperty.call`),不用 `obj[k]`;以 `+` 分段並 `trim` 後,全空 → `xdotoolToAhk: empty input`,任一空段 → `xdotoolToAhk: invalid input: must be keys joined by '+' without empty segments`;未知修飾鍵 → `xdotoolToAhk: unknown modifier`(不含給定值);非 `isestr` → `invalid input: must be a non-empty string`.
+5. **`runScp` 腳本內容**(dspec A1):`loadScript` 與 `runScp` 以 `isarr1` 判定頂層(非陣列、空陣列為無內容,印 `no content found or empty script.` 並返回),**不用 `isearr`**(它把 `[null]`、`['']` 當空陣列而靜默略過,`[null,null]` 卻通過);每個元素須 `isPlainObj`,否則於點擊前拒絕 `invalid script[i]: must be an object`(`[null]`、`[null,null]`、`[1]`、`[[]]` 皆拒;`[]` 為無內容);`repeat` 給了而非安全整數拒絕(全部腳本物件檢測完才點擊);步驟 `x`／`y` 訊息 `invalid script[i].steps[j].x|y: must be a safe integer`,不含給定值.`steps` 非陣列仍視為空(沿用,觀察項).
+6. **範圍有明定**(每個範圍皆附理由):`ckPic.threshold` 為 `[-1, 1]`(相似度值域:灰階 `TM_CCOEFF_NORMED` 為 [-1,1],彩色 `1−TM_SQDIFF_NORMED` 為 [0,1];比較式為 `similarity > threshold`,超出值域之門檻使比較恆真或恆假,點擊成為無條件或永不);`mouseClick.count`、`mouseScroll.amount` 為 0~1000 之整數(每次動作約數十毫秒且期間滑鼠為腳本所控,原可至 9.0e15 等同無限期霸占滑鼠;1000 次約需數十秒,遠大於連點與捲動之實需);`dx`/`dy`/`dx1`/`dy1`/`dx2`/`dy2` 為有效數字(`rd.strictNum`);`fdTmp`／`fdTar` 為 `rd.strictPath`(`fdTmp` 加 `nonBlank`);`modeCompare` 為 `rd.strictEnum`.
+7. **`mousekey.init`／`screen.init`**:`opt` 為 `null`/`undefined` 視為未給;函數鍵只讀一次,`undefined`／`null` 視為未給,非函數(含字串、數字、物件)拋 `invalid opt.moukey: must be a function`／`invalid opt.screenshot: must be a function`(原靜默忽略,使呼叫端以為替身已生效而實際走真實滑鼠鍵盤);R10 規則 7 之讀取範圍(繼承屬性、類別實例)不變.
+8. **`button`／`direction`**:只收原始型別之字串(不收 `String` 物件或有 `toString` 之物件),訊息 `invalid button: must be one of 'left', 'right', 'middle'`／`invalid direction: must be one of 'up', 'down', 'left', 'right'`,不含給定值.
+**站點全集**(盤點指令,可重跑):
+- 使用者名稱組成路徑者:`git grep -n -E "\\$\\{(fdTar|fdTmp)\\}" -- src` → 組路徑者只有 `ckPic.mjs`(`fpTar`、`fpAll`、`fpDet`,其前於入口檢測 `name`);`waitPics`／`ckPics` 之名稱經 `getNames`(`git grep -n "getNames" -- src` → 兩處呼叫);`action.mjs` 之 `${name}` 全為註解掉之死碼(只報告,不改).
+- 呼叫者給之完整路徑(非名稱→路徑):`screen.screenSave(fp)`、`compare` 之檔案參數、`runScp(fp)`(唯讀)、`getSettings(fp)`、`recScp(fp)`(本規則 2);前四者不寫入呼叫者未指定之位置,刻意不套 segment 檢測.
+- `isearr` 殘留:`git grep -n "isearr" -- src`(應只命中 `runScp.mjs` 說明為何不用之註解,不得有呼叫).
+- 以 `obj[k]` 查使用者字串者:`git grep -n -E "\\[(k|key|name|tok)\\]" -- src/keySyntax.mjs`(應只命中 `hasOwnProperty` 守門後之一行).
+**已知未改(觀察,非本規則範圍)**:`ckPic` 之 `fdTar` 不存在／`fpTar` 非檔案之訊息仍帶路徑;`keySyntax` 未知主鍵以 `{name}` 包裝輸出(輸入已限制為單一字元或具名鍵,惟格式為 AutoHotkey 語法,屬注入形狀之觀察);`runScp` 僅預先檢測 `repeat`,步驟 `x`／`y` 於執行到該步才拋;進度輸出 `console.log` 會回顯名稱.
+**測試**:`unit-nameGuard`(14 案:`ckPic`／`waitPics`／`ckPics` 之名稱矩陣、非陣列於輪詢前即拒絕、快照不隨呼叫端陣列變動、`[null]`／`[]`)、`unit-recScpGuard`(9 案:`fp` 矩陣、`/force` 以外之參數、`error`／`exit` 之固定詞彙、無部分寫入、`SIGINT` 監聽移除;以替身執行檔,子行程 `test/tools/recScpChild.mjs`＋`stubRec.mjs`)、`unit-keySyntax`(自有屬性、空段)、`unit-runScpTrace`(`[null]`／`[null,null]`／`[]`、元素非物件)、`unit-optValues`(`threshold` 範圍、`fdTmp`／`fdTar`／`modeCompare` 嚴格值)、`unit-inputGuard`(`count`／`amount` 上限、`init` 非函數、`button`／`direction` 固定訊息).
+**變異**:最終樹 275 項殺 271,存活 4 項皆判等價(`modeCompare` 之預設值、`recScp` 之 `isFolder` catch 回傳值、`toToken` 之無效回傳值、成功路徑 `process.exit(0)` 之引數),各附可重跑之證據(`git grep -n modeCompare -- src/ckPic.mjs`、`git grep -n isFolder -- src/recScp.mjs`、`git grep -n toToken -- src/recScp.mjs`、`git grep -n exitCode -- src` 無命中);明細見 `sgud/state/state.md`〈驗證紀錄〉2026-12-14.四項指名變異(去掉 `name` 單段檢測、去掉 `fp` 入口檢測、去掉 `'error'` 監聽、自有屬性查表改 `obj[k]`)改後須仍被擊殺.
+**相依之測試**:`test/api-ensureBins.test.mjs` 之 `startRec` 啟動 `recScp` 而不等待,須接住其 Promise(`.catch`):替身行程被終止後 `recScp` 依規則 3 reject,未接住即成為未處理之 rejection,`opencv.js` 之處理器將其改拋而使整個 mocha 行程中止(全套於載入該檔後即結束,離開碼 7,非單案失敗).日後凡在行程內呼叫 `recScp` 之測試皆須接住或 `await`.
+
 ## 改動範圍 → 測試檔對照(規範:依輪次只跑受影響者)
 
 | 改動 | 測試檔 |
@@ -236,6 +260,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `src/ensureBins.mjs`,`bin/manifest.json`,`bin/*`,`toolg/genBinManifest.mjs` | `api-ensureBins`,`unit-binManifest`,`unit-npmPack` |
 | `.npmignore`,`.gitignore`,`.gitattributes`,`package.json`,新增/搬移套件根檔案 | `unit-binManifest`,`unit-npmPack` |
 | `src/ckPic.mjs`,`src/waitPics.mjs`,`src/runScp.mjs`,`src/compare.mjs`,`src/recScp.mjs` 之 opt／數值處理 | `unit-optValues`(R10,不需桌面,`--lock`);`src/keySyntax.mjs` 另跑 `unit-keySyntax` |
+| `src/getNames.mjs`,`src/ckPic.mjs`／`src/ckPics.mjs`／`src/waitPics.mjs` 之名稱檢測,`src/recScp.mjs` 之入口檢測與錄製行程錯誤處理,`src/runScp.mjs` 之腳本元素檢測(R13) | `unit-nameGuard`,`unit-recScpGuard`,`unit-runScpTrace`,`unit-optValues`,`unit-keySyntax`,`unit-inputGuard`;`recScp` 另跑 `api-ensureBins`(接線案不得留下未處理之 rejection;R13 相依之測試) |
 | `src/mousekey.mjs`,`src/screen.mjs` 之 `init`／`count`／`amount`／座標／送出內容,`src/ensureBins.mjs`,`src/ckPic.mjs` 之建夾 | `unit-inputGuard`(R10,不需桌面,`--lock`)＋`api-ensureBins` |
 | `test/tools/rmTree.mjs`,測試之清理 | R12 盤點指令＋全套 |
 | `test/tools/dirLink.mjs` | `unit-inputGuard`(R11;主機＋沙箱各一次) |

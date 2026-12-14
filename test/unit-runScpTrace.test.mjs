@@ -145,14 +145,56 @@ describe('runScp - onTrace', function () {
         assert.deepStrictEqual(clicks, [])
     })
 
+    it('腳本陣列之元素須為一般物件: [null]、[null,null]、[1]、[[]]、[\'a\']等拒絕(訊息以序號定位), 不發任何事件、不點擊; 全部檢測完才開始點擊(MK6、dspec A1)', async function () {
+        //spec A1: 陣列元素依宣告之種類逐一檢測; 修前isearr把[null]當空陣列而靜默略過、[null,null]卻通過並空跑, 兩者結果不一致且皆未報錯
+        for (let [label, v, message] of [
+            ['[null]', [null], 'invalid script[0]: must be an object'],
+            ['[null,null]', [null, null], 'invalid script[0]: must be an object'],
+            ['[1]', [1], 'invalid script[0]: must be an object'],
+            ['[true]', [true], 'invalid script[0]: must be an object'],
+            ['[[]]', [[]], 'invalid script[0]: must be an object'],
+            ['[[1]]', [[{ steps: [{ x: 1, y: 1 }] }]], 'invalid script[0]: must be an object'],
+            ['[\'a\']', ['a'], 'invalid script[0]: must be an object'],
+            ['[\'\']', [''], 'invalid script[0]: must be an object'],
+            ['valid then null(先檢測完才點擊, 故不得點擊第1個)', [{ steps: [{ x: 1, y: 1 }] }, null], 'invalid script[1]: must be an object'],
+            ['valid then array', [{ steps: [{ x: 1, y: 1 }] }, [{ x: 2, y: 2 }]], 'invalid script[1]: must be an object'],
+            ['valid, valid, string', [{ steps: [{ x: 1, y: 1 }] }, { steps: [{ x: 2, y: 2 }] }, 'x'], 'invalid script[2]: must be an object'],
+        ]) {
+            let rec = makeRecorder()
+            await assert.rejects(() => runScp(writeScript(v), { onTrace: rec.onTrace }), { message }, label)
+            assert.deepStrictEqual(rec.types(), [], `${label}: 不得發start或其他事件`)
+            assert.deepStrictEqual(clicks, [], `${label}: 不得點擊`)
+        }
+        //K9: 訊息不含給定值
+        let err = await runScp(writeScript(['SECRET99'])).then(() => null, (e) => e)
+        assert.ok(err instanceof Error && !err.message.includes('SECRET99'), '訊息不得含給定值')
+    })
+
+    it('腳本無內容(正向對照): 空陣列與JSON之null只發empty, 不拒絕、不點擊(MK6不改變此行為)', async function () {
+        for (let v of [[], null]) {
+            let rec = makeRecorder()
+            await runScp(writeScript(v), { onTrace: rec.onTrace })
+            assert.deepStrictEqual(rec.types(), ['empty'])
+        }
+        assert.deepStrictEqual(clicks, [])
+    })
+
+    it('腳本陣列之元素皆為物件(正向對照): 缺steps與空steps之物件不拒絕', async function () {
+        let rec = makeRecorder()
+        await runScp(writeScript([{}, { steps: [] }, { steps: [{ x: 5, y: 6 }] }]), { onTrace: rec.onTrace })
+        assert.deepStrictEqual(rec.types(), ['start', 'step', 'repeat', 'finish'])
+        assert.deepStrictEqual(clicks, [[5, 6]])
+    })
+
     it('座標無效(x或y非整數): 拋錯, 先發error事件, 不點擊', async function () {
         let rec = makeRecorder()
-        await assert.rejects(() => runScp(writeScript({ steps: [{ x: 'a', y: 1 }] }), { onTrace: rec.onTrace }), /invalid x\[a\]/)
+        //spec dspec K9、V19: 訊息以腳本與步驟之序號定位, 不回顯給定值
+        await assert.rejects(() => runScp(writeScript({ steps: [{ x: 'a', y: 1 }] }), { onTrace: rec.onTrace }), { message: 'invalid script[0].steps[0].x: must be a safe integer' })
         assert.deepStrictEqual(rec.types(), ['start', 'error'])
         assert.deepStrictEqual({ ...rec.events[1] }, { type: 'error', sp: 1, rp: 1, step: 1 })
 
         let rec2 = makeRecorder()
-        await assert.rejects(() => runScp(writeScript({ steps: [{ x: 1, y: 1.5 }] }), { onTrace: rec2.onTrace }), /invalid y\[1\.5\]/)
+        await assert.rejects(() => runScp(writeScript({ steps: [{ x: 1, y: 1.5 }] }), { onTrace: rec2.onTrace }), { message: 'invalid script[0].steps[0].y: must be a safe integer' })
         assert.deepStrictEqual(rec2.types(), ['start', 'error'])
         assert.deepStrictEqual(clicks, [])
     })

@@ -59,6 +59,31 @@ mk.init({
 let errMk = await errOf(() => mk.mouseClick(3, 4))
 out.mkOnce = { reads: nMk, calls: take().map((c) => c[0]), error: errMk }
 
+//init之無效輸入(回報型別與訊息, 以分辨TypeError與固定訊息之Error): 此時已注入'first'(上一段)
+let errInit = (f) => {
+    try {
+        f()
+        return null
+    }
+    catch (err) {
+        return `${err.constructor.name}: ${err.message}`
+    }
+}
+out.mkInit = {
+    nullOpt: errInit(() => mk.init(null)),
+    noOpt: errInit(() => mk.init()),
+    emptyOpt: errInit(() => mk.init({})),
+    moukeyNull: errInit(() => mk.init({ moukey: null })),
+    moukeyUndef: errInit(() => mk.init({ moukey: undefined })),
+    bad: {},
+}
+for (let [label, v] of Object.entries({ '\'abc\'': 'abc', '\'\'': '', '5': 5, '0': 0, 'true': true, 'false': false, '{}': {}, '[]': [], 'symbol': Symbol('x') })) {
+    out.mkInit.bad[label] = errInit(() => mk.init({ moukey: v }))
+}
+//拒絕與未給皆不改變已注入者: 動作仍交給'first'
+await errOf(() => mk.mouseClick(1, 2))
+out.mkInit.kept = take().map((c) => c[0])
+
 //count、amount
 mk.init({ moukey: rec('c') })
 let values = {
@@ -68,6 +93,8 @@ let values = {
     '0': 0,
     '\'3\'': '3',
     '\' 4 \'': ' 4 ',
+    '1000': 1000,
+    '\'1000\'': '1000',
     '\'abc\'': 'abc',
     '\'\'': '',
     'inf': Infinity,
@@ -81,6 +108,10 @@ let values = {
     '\'0x2\'': '0x2',
     '{}': {},
     '2**53': 2 ** 53,
+    '1001': 1001,
+    '\'1001\'': '1001',
+    '1e9': 1e9,
+    '9e15': 9e15,
 }
 out.click = {}
 out.scroll = {}
@@ -92,6 +123,60 @@ for (let [label, v] of Object.entries(values)) {
 }
 await errOf(() => mk.mouseDblClick(5, 6))
 out.dbl = take().map((c) => c[2])
+
+//button(mouseClick、mouseDblClick、mouseDrag)與direction(mouseScroll): 只收原始字串(不分大小寫); 其餘(含陣列、包裝物件、自訂toString之物件)拒絕, 訊息固定
+let btnValues = {
+    '\'left\'': 'left',
+    '\'LEFT\'': 'LEFT',
+    '\'Right\'': 'Right',
+    '\'middle\'': 'middle',
+    'undef': undefined,
+    'null': null,
+    '\'\'': '',
+    '\'x\'': 'x',
+    '\'SECRET99\'': 'SECRET99',
+    '\' left\'': ' left',
+    '5': 5,
+    'true': true,
+    '{}': {},
+    '[\'left\']': ['left'],
+    'new String': new String('left'), // eslint-disable-line no-new-wrappers
+    'toString object': { toString: () => 'left' },
+    'symbol': Symbol('left'),
+}
+out.btn = { mouseClick: {}, mouseDblClick: {}, mouseDrag: {} }
+for (let [label, v] of Object.entries(btnValues)) {
+    let e1 = await errOf(() => mk.mouseClick(10, 20, v))
+    out.btn.mouseClick[label] = { error: e1, args: take().map((c) => c[2]) }
+    let e2 = await errOf(() => mk.mouseDblClick(10, 20, v))
+    out.btn.mouseDblClick[label] = { error: e2, args: take().map((c) => c[2]) }
+    let e3 = await errOf(() => mk.mouseDrag(10, 20, 30, 40, v))
+    out.btn.mouseDrag[label] = { error: e3, args: take().map((c) => c[2]) }
+}
+let dirValues = {
+    '\'up\'': 'up',
+    '\'DOWN\'': 'DOWN',
+    '\'Left\'': 'Left',
+    '\'right\'': 'right',
+    'undef': undefined,
+    'null': null,
+    '\'\'': '',
+    '\'x\'': 'x',
+    '\'SECRET99\'': 'SECRET99',
+    '\' up\'': ' up',
+    '5': 5,
+    'true': true,
+    '{}': {},
+    '[\'up\']': ['up'],
+    'new String': new String('up'), // eslint-disable-line no-new-wrappers
+    'toString object': { toString: () => 'up' },
+    'symbol': Symbol('up'),
+}
+out.dir = {}
+for (let [label, v] of Object.entries(dirValues)) {
+    let e = await errOf(() => mk.mouseScroll(10, 20, v))
+    out.dir[label] = { error: e, args: take().map((c) => c[2]) }
+}
 
 //座標(必須之位置參數): 逐函數、逐位置代入各樣本, 其餘座標取有效值; 記錄錯誤訊息與送出之引數
 let coordValues = {
@@ -216,6 +301,20 @@ sc.init({
     },
 })
 out.scOnce = { reads: nSc, shot: await shot() }
+
+//sc.init之無效輸入: 同mk.init(此時已注入'first')
+out.scInit = {
+    nullOpt: errInit(() => sc.init(null)),
+    noOpt: errInit(() => sc.init()),
+    emptyOpt: errInit(() => sc.init({})),
+    screenshotNull: errInit(() => sc.init({ screenshot: null })),
+    screenshotUndef: errInit(() => sc.init({ screenshot: undefined })),
+    bad: {},
+}
+for (let [label, v] of Object.entries({ '\'abc\'': 'abc', '\'\'': '', '5': 5, '0': 0, 'true': true, 'false': false, '{}': {}, '[]': [], 'symbol': Symbol('x') })) {
+    out.scInit.bad[label] = errInit(() => sc.init({ screenshot: v }))
+}
+out.scInit.kept = await shot()
 
 out.real = real
 process.stdout.write(`\n${JSON.stringify(out)}\n`)
