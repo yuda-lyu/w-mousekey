@@ -1,29 +1,17 @@
-import fs from 'fs'
 import { spawn } from 'child_process'
 import get from 'lodash-es/get.js'
-import split from 'lodash-es/split.js'
-import size from 'lodash-es/size.js'
-import cint from 'wsemi/src/cint.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
+import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import ensureBins from './ensureBins.mjs'
+import createRecParser from './recParser.mjs'
 
 
 //AutoHotkey v2執行檔與錄製腳本之名稱(須同bin/manifest.json之name)
 let AHK_EXE = 'AutoHotkey64.exe'
 let AHK_RECORD = 'zrecord.ahk'
 
-
-//isFolder, 路徑(跟進目錄連結)是否為既有之資料夾
-let isFolder = (fp) => {
-    try {
-        return fs.statSync(fp).isDirectory()
-    }
-    catch (err) {
-        return false
-    }
-}
 
 //toToken, 錯誤碼或訊號名稱(Node提供之固定詞彙, 如ENOENT、SIGTERM)只收大寫英數與底線, 其餘不採用(不把原生錯誤之文字與路徑帶入訊息)
 let toToken = (v) => {
@@ -69,7 +57,7 @@ let recScp = async (fp) => {
     if (msgFp) {
         throw new Error(msgFp)
     }
-    if (isFolder(fp)) {
+    if (fsIsFolder(fp, { followLink: true })) { //跟進連結: 指向資料夾之連結亦非檔案路徑
         throw new Error('invalid fp: must be a file path')
     }
 
@@ -88,27 +76,25 @@ let recScp = async (fp) => {
     let steps = []
     let lastTime = Date.now()
 
+    //parser, 標準輸出為串流(一次讀取可含多段, 一段亦可被切成多次讀取), 交由解析器累積並只回傳完整格式之點擊
+    let parser = createRecParser()
+
     child.stdout.on('data', (data) => {
-        // console.log('data', data)
-        let text = data.toString().trim()
-        // console.log('text', text)
-        let lines = text.split('\\')
-        for (let line of lines) {
-            if (line.startsWith('Click')) {
-                // console.log('line', line)
-                let parts = split(line, ' ')
-                // console.log('parts', parts)
-                if (size(parts) >= 3) {
-                    let x = cint(get(parts, 1))
-                    let y = cint(get(parts, 2))
-                    let now = Date.now()
-                    let delay = now - lastTime
-                    lastTime = now
-                    let step = { x, y, delay }
-                    steps.push(step)
-                    console.log(`recorded: click at (${x}, ${y}), delay: ${delay}ms`)
-                }
-            }
+        let { clicks, ignored } = parser.push(data.toString())
+
+        //間隔delay為收到該次點擊之時刻與前一次之差
+        for (let c of clicks) {
+            let now = Date.now()
+            let delay = now - lastTime
+            lastTime = now
+            let step = { x: c.x, y: c.y, delay }
+            steps.push(step)
+            console.log(`recorded: click at (${c.x}, ${c.y}), delay: ${delay}ms`)
+        }
+
+        //無法辨識之輸出不記錄(原將格式不符者記為座標0), 固定詞彙提示個數(不含內容)
+        if (ignored > 0) {
+            console.error(`recScp: ignored ${ignored} unrecognized output segment(s) of the recording process`)
         }
     })
 

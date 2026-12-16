@@ -7,6 +7,7 @@ import { syncBuiltinESMExports } from 'module'
 import recScp from '../src/recScp.mjs'
 import { testDir } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
+import { openDirLinks } from './tools/dirLink.mjs'
 import { rmTree } from './tools/rmTree.mjs'
 
 //recScp之入口檢測與錄製行程之失敗處理(dspec〈輸入參數之檢測機制〉§11決定寫入目標之輸入、V17檢測先於副作用、V19/K9訊息固定不含給定值; 子行程錯誤處理: 'error'與'exit'):
@@ -176,6 +177,31 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
             assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒絕須先於取得執行檔')
             assert.deepStrictEqual(fs.readdirSync(dir).sort(), tree0, '不得建立任何檔案或資料夾')
             assert.deepStrictEqual(process.listeners('SIGINT'), sigintBefore, '拒絕時不得留下SIGINT監聽')
+        })
+
+        it('fp為指向資料夾之目錄連結: 跟進連結後為資料夾, 拒絕(固定訊息), 先於取得執行檔與啟動錄製(fsIsFolder之followLink)', async function () {
+            let links = openDirLinks(dir)
+            if (!links.ok) {
+                console.log(`    [dir-link] 略過: ${links.reason}`)
+                links.close()
+                this.skip()
+            }
+            try {
+                let fdTar = path.join(links.dir, 'rec-link-target-folder')
+                fs.mkdirSync(fdTar, { recursive: true })
+                let fpLink = links.link(fdTar, 'rec-link-to-folder')
+                //前提: 連結本身不是資料夾(lstat為連結), 指向之目標才是資料夾
+                assert.strictEqual(fs.lstatSync(fpLink).isSymbolicLink(), true, '夾具須為目錄連結')
+                assert.strictEqual(fs.statSync(fpLink).isDirectory(), true)
+                let r = await settle(recScp(fpLink))
+                assert.strictEqual(r.state, 'rejected', '指向資料夾之連結不是檔案路徑, 須於入口拒絕(不跟進連結者會當成可寫入之檔而啟動錄製)')
+                assert.strictEqual(r.error.message, FILE)
+                assert.strictEqual(spawned.length, 0, '拒絕須先於啟動錄製')
+                assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒絕須先於取得執行檔')
+            }
+            finally {
+                links.close()
+            }
         })
 
         it('訊息不含給定值(K9)', async function () {

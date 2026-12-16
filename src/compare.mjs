@@ -4,12 +4,34 @@ import cvModule from '@techstark/opencv-js'
 import isbol from 'wsemi/src/isbol.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
+import chkFsResult from 'wsemi/src/chkFsResult.mjs'
+import fsWriteBufferAtomic from 'wsemi/src/fsWriteBufferAtomic.mjs'
 import oc from 'wsemi/src/color.mjs'
 import sc from './screen.mjs'
 
 
 //OpenCV之線寬上限(MAX_THICKNESS), 超過時rectangle、circle拋例外
 let THICKNESS_MAX = 32767
+
+//isColorStr, drawBorderColor之判定: 須為可解析之顏色字串(非空且color.mjs解析成功), 解析失敗者(如'zzz')視為無效
+let isColorStr = (v) => {
+    if (!isestr(v)) {
+        return false
+    }
+    try {
+        oc.toRgb(v)
+        return true
+    }
+    catch (err) {
+        return false
+    }
+}
+
+//getDrawColor, 讀取drawBorderColor並解析為{ r, g, b }(calcSimilarityAndDraw與screenAndDrawCircle共用同一判定): 非預期之輸入(非字串、空字串、無法解析之字串)取預設'#f00', opt.debug為true時輸出警告(同其他鍵)
+let getDrawColor = (rd) => {
+    let c = rd('drawBorderColor', '#f00', isColorStr, 'a valid color string', `'#f00'`)
+    return oc.toRgb(c)
+}
 
 
 async function getCv() {
@@ -33,8 +55,14 @@ async function getCv() {
 async function readImage(fp) {
     let { cv } = await getCv()
 
-    //readFileSync, 使用readFileSync可支援中文路徑與中文檔名
-    let buffer = fs.readFileSync(fp)
+    //readFileSync, 使用readFileSync可支援中文路徑與中文檔名; 失敗改拋固定詞彙之錯誤(原生錯誤之訊息帶出路徑), 保留系統錯誤碼code
+    let buffer = null
+    try {
+        buffer = fs.readFileSync(fp)
+    }
+    catch (err) {
+        chkFsResult({ error: err || 'read failed' }, 'compare: failed to read the image file')
+    }
 
     //sharp decode to raw RGB
     let { data, info } = await sharp(buffer)
@@ -60,8 +88,8 @@ async function writeImage(fp, img) {
         }
     }).png().toBuffer()
 
-    //writeFileSync, 使用writeFileSync可支援中文路徑與中文檔名
-    fs.writeFileSync(fp, buffer)
+    //fsWriteBufferAtomic, 原子寫入(中途中止不留半份圖檔, 支援中文路徑與中文檔名); 不建立上層資料夾(同原writeFileSync: 上層須已存在, 不於呼叫者未指定之位置建資料夾); 失敗改拋固定詞彙之錯誤(不含路徑), 系統錯誤保留code
+    chkFsResult(fsWriteBufferAtomic(fp, buffer, { createParent: false }), 'compare: failed to write the image file')
 
 }
 
@@ -171,7 +199,7 @@ async function calcSimilarity(fpTar, fpScreen, scale, opt = {}) {
 
 }
 
-//calcSimilarityAndDraw之opt(給了而非其種類者取預設): useToGray布林(預設false); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor顏色字串(預設'#f00')
+//calcSimilarityAndDraw之opt(給了而非其種類者取預設): useToGray布林(預設false); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor可解析之顏色字串(預設'#f00', 無法解析者亦取預設)
 async function calcSimilarityAndDraw(fpTar, fpScreen, scale, fp, opt = {}) {
     let { cv } = await getCv()
 
@@ -182,8 +210,7 @@ async function calcSimilarityAndDraw(fpTar, fpScreen, scale, fp, opt = {}) {
     // console.log('drawBorderWidth',drawBorderWidth)
 
     //drawBorderColor
-    let drawBorderColor = rd('drawBorderColor', '#f00', isestr, 'a non-empty string', `'#f00'`)
-    drawBorderColor = oc.toRgb(drawBorderColor)
+    let drawBorderColor = getDrawColor(rd)
     // console.log('drawBorderColor',drawBorderColor)
 
     //readImage
@@ -231,7 +258,7 @@ async function calcSimilarityAndDraw(fpTar, fpScreen, scale, fp, opt = {}) {
 
 }
 
-//screenAndDrawCircle之opt(給了而非其種類者取預設): drawCircleRadius正整數(int32, 收數字字串, 預設5); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor顏色字串(預設'#f00')
+//screenAndDrawCircle之opt(給了而非其種類者取預設): drawCircleRadius正整數(int32, 收數字字串, 預設5); drawBorderWidth整數1~32767(收數字字串, 預設2); drawBorderColor可解析之顏色字串(預設'#f00', 無法解析者亦取預設)
 async function screenAndDrawCircle(x, y, width, height, px, py, fp, opt = {}) {
     let { cv } = await getCv()
 
@@ -244,8 +271,7 @@ async function screenAndDrawCircle(x, y, width, height, px, py, fp, opt = {}) {
     let drawBorderWidth = rd.int('drawBorderWidth', 2, { min: 1, max: THICKNESS_MAX }, `an integer from 1 to ${THICKNESS_MAX}`)
 
     //drawBorderColor
-    let drawBorderColor = rd('drawBorderColor', '#f00', isestr, 'a non-empty string', `'#f00'`)
-    drawBorderColor = oc.toRgb(drawBorderColor)
+    let drawBorderColor = getDrawColor(rd)
     // console.log('drawBorderColor',drawBorderColor)
 
     //screenSave

@@ -2,7 +2,22 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-12-14(mk1179:收嚴 mk1168 之殘項——`ckPic` 之 `fdTar`／圖檔不存在訊息改固定詞彙、`keySyntax` 未知多字元主鍵限 `^[A-Za-z0-9_]+$`、`runScp` 全部腳本與步驟於任何點擊前檢測完並取快照、`runScp` 頂層與 `steps` 型別收嚴〔規則 R13-4、R13-5、R13-9〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動,未提交);2026-12-14(mk1168:`name`／`names` 須為單一路徑段、`recScp(fp)` 入口檢測與錄製行程 `error`／`exit` 處理、`keySyntax` 自有屬性與空段、`runScp` 腳本元素檢測、`threshold`／`count`／`amount` 範圍、`init` 非函數拒絕、錯誤訊息固定詞彙〔規則 R13〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動);2026-12-11(mk906:`mouse*` 座標無效即拒絕、`ckPic` 之 `fdTar`／`modeCompare` 給了而無效即拒絕、測試清理之刪除一律帶重試〔規則 R12〕,見下〈opt 與腳本數值之檢測〉;`version` 未動);2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.111(mk906 未動,新版由使用者發布).
+最近更新:2026-12-15(mk1221:改用 wsemi 既有函數〔`fsEnsureBins` 之 `callerOpt`、`fsIsFolder` 之 `followLink`、`genTmpFilePath`、`fsWriteBufferAtomic`、`rd.num`、`trim`、`isPlainObj`〕與低缺陷修正〔讀寫檔錯誤固定詞彙、暫存圖清理、`drawBorderColor`、`button` 之 `null`、`recScp` 解析〕,見下〈改用 wsemi 既有函數與低缺陷修正〉與規則 R14;`version` 未動,未提交);2026-12-14(mk1179:收嚴 mk1168 之殘項——`ckPic` 之 `fdTar`／圖檔不存在訊息改固定詞彙、`keySyntax` 未知多字元主鍵限 `^[A-Za-z0-9_]+$`、`runScp` 全部腳本與步驟於任何點擊前檢測完並取快照、`runScp` 頂層與 `steps` 型別收嚴〔規則 R13-4、R13-5、R13-9〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動,未提交);2026-12-14(mk1168:`name`／`names` 須為單一路徑段、`recScp(fp)` 入口檢測與錄製行程 `error`／`exit` 處理、`keySyntax` 自有屬性與空段、`runScp` 腳本元素檢測、`threshold`／`count`／`amount` 範圍、`init` 非函數拒絕、錯誤訊息固定詞彙〔規則 R13〕,見下〈使用者給之名稱、路徑、語法與腳本內容之檢測〉;`version` 未動);2026-12-11(mk906:`mouse*` 座標無效即拒絕、`ckPic` 之 `fdTar`／`modeCompare` 給了而無效即拒絕、測試清理之刪除一律帶重試〔規則 R12〕,見下〈opt 與腳本數值之檢測〉;`version` 未動);2026-12-04(mk896c:`ckPic` 位置類鍵與 `send*` 內容無效即拒絕);2026-12-04(mk896b:決定是否送出實體輸入之參數無效即拒絕、`ensureBins` 拒非一般物件、`init` 只讀一次、`fdTmp` 建夾失敗於截圖前拒絕,見下〈opt 與腳本數值之檢測〉);2026-12-04(mk896,排程第 896 項:數值與布林 opt 之檢測與轉換、自寫寫法改用 wsemi,見下〈opt 與腳本數值之檢測〉與規則 R10;`version` 1.0.100 未動,新版由使用者發布);2026-12-04(mk859:預設全套不跳出有頭瀏覽器、不啟動安裝版、不外連,見下〈預設全套…〉與規則 R09;`version` 未動);2026-11-25(tmk632:需受管瀏覽器之測試改於 `before` 集中取得、失敗不靜默略過,見下〈需受管瀏覽器之取得〉與規則 R08;只改測試與文件,`version` 未動);2026-11-13(pm-mk:測試之瀏覽器改經自有套件 `w-playwright`,見下〈瀏覽器經 w-playwright〉;`version` 未動);2026-11-02(pk-mousekey:npm包檢查測試依dspec〈自有套件之npm發布範圍〉原則2〈套件測試之npm包檢查〉①②改寫,`.npmignore`首段改為`.gitignore`完整抄錄,全套`npm test` 101 passing;`version`未動);2026-10-30(a-mousekey:負載執行器改用wsemi 1.9.33統一版,`wsemi`升至^1.9.33;前一輪tm-mousekey2:真實桌面負載試驗/變異/全套已跑).`package.json`之`version`為1.0.111(mk906 未動,新版由使用者發布).
+
+## 改用 wsemi 既有函數與低缺陷修正(規則R14,mk1221,2026-12-15;`version` 未動,未提交;wsemi 已由主控升至 1.9.115)
+
+| 項目 | 現況 | 規則 | 測試 |
+| --- | --- | --- | --- |
+| `ensureBins` | 一行 `fsEnsureBins('bin/manifest.json', { pkgRoot, callerOpt: opt })`,不採用鍵與 `E_ARG` 見規則 R10-6;與舊版 30 案對拍 24 同 6 異(注入鍵忽略、`floatingManifestUrl` 存取器拋錯忽略、不可列舉之自有 `names` 讀取) | R02、R10-6 | `unit-inputGuard`(`ensureBins之opt` 6 案),`api-ensureBins` |
+| 跟進連結之資料夾判斷 | `ckPic`(`fdTmp`)與 `recScp`(`fp`)皆 `fsIsFolder(…, { followLink: true })`,自寫 `isUsableFolder`／`isFolder` 與過時註解已刪;`ckPic` 之 `fsIsFolder(fdTar)` 不跟進連結(既有,未改) | R10-8 | `unit-inputGuard`(`ckPic` 建 `fdTmp`),`unit-recScpGuard` |
+| `waitPics`／`runScp` 之 opt | `timeDelay` 改 `rd.num`(`-0` 現為 `0`);`getTrace` 只收自有之 `onTrace`(`getTrace({ onTrace: rd.read('onTrace') })`,於業務鍵之後讀);先 names 後 opt 之拋錯順序不變 | R14-4 | `unit-optRead`(10 案),`unit-waitPicsTrace`,`unit-runScpTrace` |
+| 暫存截圖與存圖 | `screen` 暫存 png 以 `genTmpFilePath` 取名並於 `finally` 刪除;`screenFullSave`、`screenSave`、`compare.writeImage` 以 `fsWriteBufferAtomic`(`createParent: false`);失敗為固定詞彙、保留系統 `code`;中文路徑可寫 | R14-2、R14-3 | `unit-fileIo`(21 案;`stubShot.mjs` 替身,不截圖) |
+| 讀檔與解析之錯誤 | `runScp` 讀檔／JSON5 解析、`compare`／`screen` 讀圖為固定詞彙加 `code`(解析失敗附數字行列號,不含內容);**未改**:`getSettings` 之原生讀檔錯誤(含路徑,非本輪範圍) | R14-1 | `unit-fileIo` |
+| `drawBorderColor` | 無效(非字串、空字串、無法解析)取 `'#f00'`,debug 時警告,`calcSimilarityAndDraw` 與 `screenAndDrawCircle` 共用 `getDrawColor` | R14-5 | `unit-optValues`(+3 案) |
+| `button` 之 `null` | `mouseClick`／`mouseDblClick`／`mouseDrag` 取 `'left'`(其餘帶預設之位置參數已逐一查,無須改) | R14-6 | `unit-inputGuard` |
+| `recScp` 之輸出解析 | 抽為內部純函數 `src/recParser.mjs`(跨 chunk 保留尾段、只收 `Click <整數> <整數>`、畸形略過並於 stderr 報數量);修正一 chunk 含兩次點擊而第二段以換行起首、一次點擊被切成兩個 chunk 之遺失與「格式不符得 0 而照記」;`delay` 基準不變 | R14-7 | `unit-recParser`(9 案),`unit-recScpChunks`(7 案) |
+| `trim`、`isobj` | `keySyntax` 改 wsemi `trim`、`runScp` 改 `isPlainObj`;對拍 0 差異 | R13-4、R13-5 | `unit-keySyntax`,`unit-fileIo` |
+| 文件 | README〈Breaking changes〉增〈檔案讀寫之錯誤訊息、暫存截圖與錄製解析〉並補 `ensureBins`、`button`、`drawBorderColor`、`onTrace` 之變更;`runScp`、`waitPics` 之 JSDoc 補固定詞彙與只收自有之 `onTrace`(README API 表之說明欄取 JSDoc 首句,未變) | — | — |
 
 ## 使用者給之名稱、路徑、語法與腳本內容之檢測(規則R13,mk1168＋mk1179,排程第 1168 項＋第 1146 項⑫＋第 1179 項,2026-12-14;`version` 未動,mk1179 未提交)
 
@@ -10,7 +25,7 @@
 | --- | --- | --- | --- |
 | `ckPic` 之 `name` | 入口 `chkPath(name,'name',{segment:true})`,先於 opt 之讀取、截圖與寫檔;`'../x'`、`'a/b'`、`'C:x'`、保留裝置名、尾端點或空白、控制字元、`''`、非字串皆拒 | R13-1 | `unit-nameGuard` |
 | `waitPics`／`ckPics` 之 `names` | 內部 `src/getNames.mjs`(不對外匯出):字串或非空陣列,逐元素單一路徑段,取快照;非陣列於入口拒絕(原於輪詢中空轉約 90 秒);`[null]`、`[]`、稀疏陣列、存取器、已撤銷之 Proxy 皆拒 | R13-1 | `unit-nameGuard` |
-| `recScp(fp)` | 入口 `chkPath(fp,'fp',{file:true})` 且非既有資料夾,先於 `ensureBins`;`spawn` 同步拋錯、`'error'`、`'exit'`(Ctrl+C 前)以固定詞彙 reject、移除 `SIGINT` 監聽、不寫檔;Ctrl+C 後之流程不變 | R13-2、R13-3 | `unit-recScpGuard`(替身執行檔／子行程),`unit-optValues`(寫檔失敗離開碼),`api-ensureBins`(接線案之 `startRec` 接住替身行程被終止後之 reject) |
+| `recScp(fp)` | 入口 `chkPath(fp,'fp',{file:true})` 且非既有資料夾(mk1221 起經 `fsIsFolder(fp, { followLink: true })`,指向資料夾之連結亦拒),先於 `ensureBins`;`spawn` 同步拋錯、`'error'`、`'exit'`(Ctrl+C 前)以固定詞彙 reject、移除 `SIGINT` 監聽、不寫檔;Ctrl+C 後之流程不變 | R13-2、R13-3 | `unit-recScpGuard`(替身執行檔／子行程),`unit-optValues`(寫檔失敗離開碼),`api-ensureBins`(接線案之 `startRec` 接住替身行程被終止後之 reject) |
 | `keySyntax` | 自有屬性查表(`constructor`、`__proto__`、`toString` 等不再當合法鍵)、空段拒收、訊息固定詞彙;**未知多字元主鍵包 `{name}` 前限 `^[A-Za-z0-9_]+$`(mk1179)**,單一字元主鍵不受影響 | R13-4 | `unit-keySyntax` |
 | `runScp` 腳本 | 頂層須單一物件或陣列(`null`、數字、字串、布林拒絕,空陣列為明載之無內容);元素須一般物件;`steps` 給了而非陣列拒絕(缺鍵、`null` 為無步驟);**全部腳本物件與步驟(`repeat`、`x`、`y`、`delay`)於任何點擊前檢測並取快照**(`getScript`／`getStep` 為預檢與執行之單一判定),預檢失敗不發 `onTrace` 事件(mk1179);訊息不含給定值 | R13-5 | `unit-runScpTrace`,`unit-optValues` |
 | `ckPic` 之不存在訊息 | `opt.fdTar` 非資料夾、`{fdTar}/{name}.png` 非檔案之拒絕為固定詞彙,不回顯路徑與名稱(mk1179) | R13-9 | `unit-optValues`,`unit-waitPicsTrace` |
@@ -103,6 +118,14 @@
 
 ## 驗證紀錄
 
+- 2026-12-15(mk1221;規則 R14;`version` 未動;主機,非沙箱;未提交):
+  - 全套(`npm test`,測試鎖):改前 234 passing／12 pending／0 failing;改後兩次皆 288 passing／12 pending／0 failing(52～58 秒);12 pending 名單與改前相同(實機段,R09);passing 與改前對照:233 項同名同過、1 項因語意改變而改名(`button` 之「未給取 'left'」改「未給與 null 取 'left'」)、新增 55 項(合計 288);兩次之 passing 與 pending 名單逐項相同.
+  - 修前紅(HEAD 之 `src/` 鏡像根配最終測試,逐檔):`unit-fileIo`(21 案)5 passing／16 failing、`unit-recScpChunks`(7 案)1／6、`unit-optRead`(10 案)2／8、`unit-optValues` 新增 3 案 1／2、`unit-inputGuard` 新增之 `button` 之 `null` 案與 `ensureBins` 3 案皆紅;`unit-recParser` 為新模組(修前無法載入).綠者皆為行為保持案(成功路徑存圖、頂層單一物件、舊格式之錄製、`fp` 為指向資料夾之連結之拒絕〔舊自寫 `isFolder` 亦跟進連結〕、`timeDelay` 與 `drawBorderColor` 之有效值).
+  - 對拍(離線,腳本與輸出另存):`ensureBins` 30 案 24 同 6 異(差異即不採用之注入鍵、存取器拋錯、不可列舉之自有 `names`,皆為規格內之改變);`waitPics` 之 `timeDelay` 35 值僅 `-0`／`'-0'` 之事件值由 `-0` 變 `0`,names × opt 64 格 8 異(已撤銷之 Proxy 與存取器拋錯由原生 `TypeError` 改固定詞彙);`trim`(lodash 對 wsemi)337,460 字串 0 差異;`isobj` 對 `isPlainObj` 於 JSON5 可產生之值域 0 差異(差異只在類別實例與自訂原型物件,JSON5 無法產生).
+  - 變異(主控 mutcheck,改動行 190 項,`--test-files` 為 15 檔〔排除實際截桌面之 `unit-screen`、`api-ensureBins`〕,`--bail --test-timeout 20000`):首輪 175 殺／14 存活／1 逾時;存活 12 項補案後以 `--rerun` 轉被殺、逾時 1 項(`waitPics` 之 `getOptReader` 第 2 引數改 `undefined`,忽略 opt 後 `unit-optRead` 之 `before` 空轉逾時)以 `--timeout-min 150` 重跑轉被殺、2 項等價(`isColorStr` 之 `catch` 不回傳:`getOptReader` 之 check 須恰為 `true`,`undefined` 同 `false`;`runScp` 之 `getOptReader` 之 tag 引數:只用於 `rd`／`rd.warn` 之警告,`runScp` 只呼叫 `rd.read`),等價證據為 93 案 0 差異加 2 項負對照之對拍腳本;重跑摘要 `killed 13/13 survived 0 timeout 0 gone 0`;兩次跑完 `src/` 與原檔逐位相同.
+  - eslint:`src/` 新增 0 問題(餘 `action.mjs` 4、`runScp.mjs` 之 `inf` 迴圈條件 1 為既有);本輪新增之測試檔 0 問題;private-guard CLEAN.
+  - 不涉及之項目:AutoHotkey 實跑、真實桌面案(照既有 skip 條件,12 pending);`unit-screen`、`api-ensureBins` 於全套中照既有條件執行(其實際截圖為既有行為,本輪未另驅動桌面);未提交、未發布、`version`／`script.txt`／`dist/` 未動.
+
 - 2026-12-14(mk1179;規則 R13-4、R13-5、R13-9;`version` 未動;主機,非沙箱;未提交):
   - 全套(`npm test`,測試鎖):改前(HEAD)223 passing／12 pending／0 failing;改後兩次皆 234 passing／12 pending／0 failing,12 pending 之名單與改前相同(實機段,R09);passing 與改前對照:220 項同名同過、3 項因語意改變而改名(座標無效之事件序列、`steps` 之序號訊息、頂層 `null` 不再為無內容)、新增 11 項(合計 234).
   - 修前紅(HEAD 之 `src/` 鏡像配最終測試,四檔):88 passing／9 failing,紅者皆為本輪之變更案;修後同四檔 97 passing／0 failing.
@@ -152,7 +175,7 @@
 
 ## 已知缺口與待辦
 
-- (低,既有)錯誤訊息回顯給定值(dspec K9):以樣板字串回顯者已於 mk1168、mk1179 全數改為固定詞彙(盤點指令見規則 R13 站點全集);**餘原生 fs／JSON5 錯誤**(`runScp` 之 `readFileSync`／`JSON5.parse`、`compare`、`screen` 之讀寫檔)之訊息含路徑或內容字元(V20 ⑥ 應改固定詞彙加 `code`),待裁示;進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
+- (低,既有)錯誤訊息回顯給定值(dspec K9):以樣板字串回顯者已於 mk1168、mk1179 全數改為固定詞彙(盤點指令見規則 R13 站點全集);原生 fs／JSON5 錯誤(`runScp` 之讀檔與解析、`compare`、`screen` 之讀寫檔)已於 mk1221 改固定詞彙加 `code`(規則 R14-1、R14-2);**`getSettings` 之 `readFileSync` 錯誤(含路徑)尚未改**,待裁示;進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
 - `keySyntax` 單一字元主鍵若為 AutoHotkey Send 之特殊字元(`{`、`^`、`!`、`#`)仍照原樣輸出(不能形成指令,但為不完整之按鍵序列;mk1179 觀察,未改,待裁示);`SPECIALS` 表無 `scroll_lock`,`Scroll_Lock` 輸出 `{Scroll_Lock}`(AutoHotkey 鍵名為 `ScrollLock`;既有,未改).
 - M9(`recScp` 之 `spawn` 改 `execCliSession`)未做:須實跑 AutoHotkey 驗證(R10);mk1168 已於 `recScp` 本身補 `spawn` 之 `'error'`／`'exit'` 處理(規則 R13-3),不依賴 `execCliSession`.
 - `src/action.mjs`:自首次上傳起即為「待開發」佔位(函式本體只 `console.log('待開發')`,原設計之本體整段註解掉;`src/WMousekey.mjs` 匯入並匯出為 `action`).規則帳本與本檔皆未列為未完成功能,故不依帳本判為預期功能,亦未刪(死碼處置:只提出,mk1168、mk1179 盤點皆只報告).

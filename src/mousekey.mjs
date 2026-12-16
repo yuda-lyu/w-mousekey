@@ -51,9 +51,12 @@ function init(opt = {}) {
 }
 
 
-//按鈕名稱正規化: 只收原始字串(不分大小寫), 訊息為固定詞彙且不含給定值(dspec K9)
+//按鈕名稱正規化: 未給(undefined、null)取預設'left'(null視為未給, dspec K2; 參數預設值只擋undefined, 與count、amount一致), 其餘只收原始字串(不分大小寫), 訊息為固定詞彙且不含給定值(dspec K9)
 let VALID_BTNS = new Set(['left', 'right', 'middle'])
 function normalizeBtn(btn) {
+    if (btn === undefined || btn === null) {
+        return 'left'
+    }
     let s = typeof btn === 'string' ? btn.toLowerCase() : ''
     if (!VALID_BTNS.has(s)) {
         throw new Error(`invalid button: must be one of 'left', 'right', 'middle'`)
@@ -146,7 +149,7 @@ function toCoord(v, name) {
  *
  * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
  * @param {Number|String} y 輸入螢幕Y座標，同x
- * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，未給或null取預設，其餘拒絕
  * @param {Integer|String} [count=1] 輸入點擊次數，0至1000之整數(收數字字串；上限避免單次呼叫長時間霸占滑鼠，更多次請分次呼叫)，預設1，未給或null取預設，給了而無效或超出範圍即拒絕
  * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標、按鈕或次數無效時reject，先於任何滑鼠動作(訊息不含給定值)
  */
@@ -164,7 +167,7 @@ async function mouseClick(x, y, button = 'left', count = 1) {
  *
  * @param {Number|String} x 輸入螢幕X座標，有效數字(收數字字串、小數與負數，使用轉換後之數值)，必須參數，無效即拒絕
  * @param {Number|String} y 輸入螢幕Y座標，同x
- * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，未給或null取預設，其餘拒絕
  * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標或按鈕無效時reject，先於任何滑鼠動作(座標之訊息不含給定值)
  */
 async function mouseDblClick(x, y, button = 'left') {
@@ -182,7 +185,7 @@ async function mouseDblClick(x, y, button = 'left') {
  * @param {Number|String} y1 輸入起點Y座標，同x1
  * @param {Number|String} x2 輸入終點X座標，同x1
  * @param {Number|String} y2 輸入終點Y座標，同x1
- * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，其餘拒絕
+ * @param {String} [button='left'] 輸入按鈕字串，'left'、'right'或'middle'(不分大小寫)，預設'left'，未給或null取預設，其餘拒絕
  * @returns {Promise} 回傳Promise，resolve代表動作已送出；座標或按鈕無效時reject，先於任何滑鼠動作(座標之訊息不含給定值)
  */
 async function mouseDrag(x1, y1, x2, y2, button = 'left') {

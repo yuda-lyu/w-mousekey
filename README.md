@@ -195,7 +195,7 @@ catch (err) {
 }
 ```
 
-- `WMousekey` 預設匯出(UMD)以屬性 `WMousekey.ensureBins` 提供同一函數.取不到時 reject 帶 `code` 之 Error(`E_OFFLINE_MISSING`、`E_HASH_MISMATCH`、`E_SIZE_MISMATCH`、`E_HTTP`、`E_NETWORK`、`E_TIMEOUT`、`E_MANIFEST`等,由 wsemi 之 `fsEnsureBins` 統一),訊息只含檔名與準備方法(不帶路徑、網址與 sha256);離線缺檔(`E_OFFLINE_MISSING`)另帶結構欄位 `missing`(見上).
+- `WMousekey` 預設匯出(UMD)以屬性 `WMousekey.ensureBins` 提供同一函數.取不到時 reject 帶 `code` 之 Error(`E_ARG`〔`opt` 無效,`step` 為 `argument`〕、`E_OFFLINE_MISSING`、`E_HASH_MISMATCH`、`E_SIZE_MISMATCH`、`E_HTTP`、`E_NETWORK`、`E_TIMEOUT`、`E_MANIFEST`等,由 wsemi 之 `fsEnsureBins` 統一),訊息只含檔名與準備方法(不帶路徑、網址與 sha256);離線缺檔(`E_OFFLINE_MISSING`)另帶結構欄位 `missing`(見上).
 - `bin/AutoHotkey64.exe` 為 AutoHotkey v2 官方發行檔(https://www.autohotkey.com/download/ )原樣,AutoHotkey 以 GNU GPL v2 授權(https://github.com/AutoHotkey/AutoHotkey/blob/v2.0/license.txt ).
 
 ## Breaking changes
@@ -226,8 +226,9 @@ catch (err) {
 - `waitPics`、`ckPics` 轉傳之 `fdTar`、`modeCompare` 由 `ckPic` 檢測:無效時於第 1 輪之首次 `ckPic`、任何截圖之前拒絕(`waitPics` 之 `onTrace` 收到 `round`、`error`).
 - `dx1`～`dy2` 即使 `withDrag` 為 `false`、`dx`／`dy` 即使 `withClick` 為 `false`,給了無效值仍拒絕.
 - `ckPic` 建立 `fdTmp` 失敗(如該路徑為既有檔案)時於截圖前 reject `ckPic: failed to create the folder of opt.fdTmp`(原忽略結果,截圖後寫檔才失敗);指向資料夾之目錄連結照舊可用.
-- `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).
+- `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`、`step` 為 `argument`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).檢測與取鍵由 wsemi `fsEnsureBins` 之 `callerOpt` 統一完成(本套件不再自寫):`pkgRoot`、`floatingManifestUrl`、`callerOpt` 與 Node 內建模組之注入鍵(`path`、`fs`、`crypto`、`Readable`、`pipeline`、`spawn`)不讀其值、不採用(除 `pkgRoot`、`floatingManifestUrl` 外,原給了而無效即 `E_ARG`,現一律忽略;`floatingManifestUrl` 之存取器拋錯原為 `E_ARG`,現視為未給);`opt` 之鍵依自有屬性描述讀取(原只收可列舉之鍵,不可列舉之自有 `names` 原被忽略而取全部檔,現照其值取檔).
 - `mousekey.init`、`screen.init` 之函數鍵只讀一次;可採用之物件不變(含繼承屬性與類別實例).`init(null)` 視為未給(原拋 `TypeError`);`moukey`、`screenshot` 給了而非函數即拒絕(同步拋 `invalid opt.moukey: must be a function`、`invalid opt.screenshot: must be a function`;原靜默忽略,使本應由替身接手之動作落到真實之滑鼠鍵盤與截圖),未給、`null`、`undefined` 為未注入,已注入者不變.
+- `mouseClick`、`mouseDblClick`、`mouseDrag` 之 `button` 未給與 `null` 皆取預設 `'left'`(原 `null` 拋 `invalid button: …`,與 `count`、`amount` 之 `null` 取預設不一致;輸入參數之檢測機制 K2:`null` 視為未給);給了其他非三值者照舊拒絕.
 - `mouseClick`、`mouseDblClick`、`mouseDrag` 之 `button`、`mouseScroll` 之 `direction` 只收原始字串(不分大小寫);陣列、`String` 包裝物件、自訂 `toString` 之物件等(原經 `String()` 轉換而放行)改為拒絕,訊息為固定詞彙 `invalid button: must be one of 'left', 'right', 'middle'`、`invalid direction: must be one of 'up', 'down', 'left', 'right'`(原 `unknown button: <值>`、`unknown direction: <值>` 回顯給定值).
 
 ### 其他數值與布林之檢測與轉換
@@ -235,8 +236,8 @@ catch (err) {
 涉及 `ckPic`、`ckPics`、`waitPics`、`compare`、`runScp`、`recScp`.合法之數值型別輸入行為不變;下列為變更:
 
 - 數值收數字字串(可含頭尾空白、科學記號)並**使用轉換後之值**:`ckPic` 之 `x`、`y`、`width`、`height`、`threshold`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`,`waitPics` 之 `numMax`、`timeDelay`,`compare` 之 `drawBorderWidth`、`drawCircleRadius`,腳本(`runScp`)之 `repeat`、`x`、`y`、`delay`.原本 `dx: '5'` 會與中心座標做字串串接而點到錯誤位置.
-- 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`.(`ckPic` 之 `fdTar`、`modeCompare` 已改為給了而無效即拒絕,見上表.)
-- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`waitPics` 之 `numMax: 0` 未呼叫 `ckPic`,不檢 `ckPic` 之鍵(`ckPics([])` 現於入口即拒絕,見下節).`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).
+- 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`;`drawBorderColor` 非可解析之顏色字串(非字串、空字串、`'zzz'` 等)取 `'#f00'`(原拋 `invalid color`;`calcSimilarityAndDraw`、`screenAndDrawCircle` 同一判定).(`ckPic` 之 `fdTar`、`modeCompare` 已改為給了而無效即拒絕,見上表.)
+- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`waitPics` 之 `numMax: 0` 未呼叫 `ckPic`,不檢 `ckPic` 之鍵(`ckPics([])` 現於入口即拒絕,見下節).`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵(含 `drawBorderColor`)等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).`waitPics`、`runScp` 之 `onTrace` 只收 `opt` 自有之函數(原讀整個 `opt` 而讀到繼承之鍵,`runScp` 之類別實例 `opt` 之 `onTrace` 原被採用,現視為未給);`opt` 讀取即拋錯(已撤銷之 Proxy、`onTrace` 之存取器拋錯)原拋原生錯誤,現 `waitPics` 之 `opt` 為不可讀者拒絕 `invalid opt: must be a readable object`(`onTrace` 之存取器拋錯視為未給),`runScp` 視為未給;`waitPics` 之 `timeDelay` 給 `-0` 時事件與等待取 `0`.
 - 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯,訊息為 `invalid script[<序號>].steps[<序號>].x: must be a safe integer`〔`y` 同〕,序號從 0 起,原 `invalid x[<值>]` 回顯給定值);`delay` 非 0~2147483647 之整數取 0.
 - `recScp` 寫腳本檔失敗時以離開碼 1 結束並輸出原因(原本離開碼 0、無任何訊息).
 
@@ -249,6 +250,13 @@ catch (err) {
 - **腳本之步驟(`runScp`)**:`steps` 缺鍵或 `null` 為無步驟(照舊),給了而非陣列(物件、字串、數字、布林)原視為空而靜默略過(如把單一步驟誤寫成物件 `{ x, y }`,腳本照常「完成」卻一次也沒點擊),現拒絕(`invalid script[<序號>].steps: must be an array`).**全部腳本物件與全部步驟(`x`、`y`、`delay`)於任何點擊前檢測完**:原只預檢 `repeat`,步驟之 `x`、`y` 執行到該步才拋,已點擊之步驟不可收回;現任一步驟無效即拒絕(`invalid script[<序號>].steps[<序號>].x|y: must be a safe integer`),一次也不點擊,且不發任何 `onTrace` 事件(原先發 `start`、已執行步驟之 `step`、再發 `error`);`onTrace` 之 `error` 現只對應步驟之點擊拋錯.檢測所得之值即執行時使用之值.
 - **圖檔與資料夾不存在之訊息(`ckPic`、`ckPics`、`waitPics`)**:`opt.fdTar` 不是資料夾、`{fdTar}/{name}.png` 不是檔案時之拒絕,原訊息回顯路徑(`opt.fdTar[<路徑>] is not a folder`、`fpTar[<路徑>/<名稱>.png] is not a file`),現為固定詞彙 `invalid opt.fdTar: must be an existing folder`、`invalid name: must be the name of an existing png file in opt.fdTar`(不含給定之路徑與名稱).
 - **`keySyntax.xdotoolToAhk` 之未知主鍵**:主鍵不在特殊鍵表內且多於一個字元時,原照樣包進大括號交 AutoHotkey 解讀(`'Enter 1000'` 成 `{Enter 1000}`,為連按 1000 次;`'a}'`、`'{}'`、含分號、百分號、空白、非 ASCII 者皆成為語法而非鍵名),現限英數與底線(AutoHotkey 之鍵名字元),其餘拒絕(`xdotoolToAhk: invalid input: must be a key name of letters, digits and underscores`,不含給定值).單一字元主鍵(含標點,如 `'ctrl+;'`)與表內、英數底線之名稱(如 `Numpad0`、`Browser_Back`、`vk41`)之輸出不變.
+
+### 檔案讀寫之錯誤訊息、暫存截圖與錄製解析
+
+- **讀寫檔失敗之訊息為固定詞彙**(不含路徑與檔案內容,保留系統之 `code` 如 `ENOENT`、`EISDIR`、`EPERM`;原為 Node 原生訊息,內含完整路徑):`runScp` 讀腳本檔 `runScp: failed to read the script file`、解析 JSON5 `runScp: failed to parse the script file`(可附數字之行列號 ` (line L, column C)`,不含檔案內容;原 JSON5 訊息回顯出錯處之字元);`compare` 讀圖 `compare: failed to read the image file`、寫圖 `compare: failed to write the image file`;`screen` 讀暫存截圖 `screen: failed to read the screenshot file`、`screenFullSave`、`screenSave` 寫檔 `screen: failed to write the image file`.檔案讀得到而內容不是有效圖檔者,仍為圖檔解碼函式庫(`sharp`)之錯誤(不含路徑).`runScp` 之 `inputFile` 為非字串、空字串或含 NUL 者,原拋原生 `TypeError`(或含路徑之系統錯誤),現為同一讀取失敗之固定訊息.
+- **存圖改原子寫入**(`screenFullSave`、`screenSave`、`compare` 之 `calcSimilarityAndDraw`、`screenAndDrawCircle`):先寫同資料夾之暫存檔再改名,目標已存在則替換,中途失敗不留下寫了一半之檔;含中文之路徑可寫;**目標之上層資料夾須已存在**(不替呼叫端建立未指定之資料夾,同原行為),目標為資料夾時失敗;**目標為連結(符號連結、目錄連結)時亦失敗**(原經連結寫入其指向),目標為硬連結者只取代該檔名,其他檔名保留舊內容(原一併改變).失敗時之 `code` 於系統層錯誤(如唯讀、被占用之 `EPERM`、`EBUSY`)保留,於上層資料夾不存在或目標為資料夾等不涉系統呼叫之情形不帶 `code`.
+- **截圖之暫存 png**(`screen`、`screenFull`):改由 wsemi `genTmpFilePath` 取名(`<系統暫存夾>/w-mousekey-shot-<行程編號>.<亂數>.png`,同行程多次呼叫不重名),**不論成功、截圖行程失敗或讀檔失敗皆刪除**(原截圖行程失敗或讀檔失敗時殘留於系統暫存夾).
+- **`recScp` 之錄製輸出解析**(抽為內部純函數 `src/recParser.mjs`,不匯出):錄製腳本每次點擊輸出 `Click <x> <y>` 並以 `\` 結尾(其後為換行);原以 chunk 為單位切段,**同一 chunk 含兩次點擊而第二段以換行起首者遺失**、**一次點擊被切在兩個 chunk 間者遺失**,且格式不符者被當成 `0` 記入;現跨 chunk 保留未完之尾段、只收符合 `Click <整數> <整數>` 之段(座標為安全整數,可為負),其餘段略過並於 stderr 輸出 `recScp: ignored <N> unrecognized output segment(s) of the recording process`(只含數量,不含內容);尾段逾 256 字元即丟棄並計入略過.步驟之 `delay` 仍為收到該次點擊之時刻與前一次之差.
 
 ### 外部執行檔取得方式
 

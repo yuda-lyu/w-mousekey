@@ -77,11 +77,12 @@ describe('mousekey與screen之init、count、amount', function () {
         assert.deepStrictEqual(out.dbl, [['number:5', 'number:6', 'string:left', 'number:2']])
     })
 
-    it('button: 只收\'left\'、\'right\'、\'middle\'之原始字串(不分大小寫, 未給取\'left\'); 其餘拒絕(固定訊息、不含給定值), 不送出任何輸入', function () {
+    it('button: 只收\'left\'、\'right\'、\'middle\'之原始字串(不分大小寫, 未給與null取\'left\'); 其餘拒絕(固定訊息、不含給定值), 不送出任何輸入', function () {
         //spec MK7、K9、V19: 訊息固定; 只收原始字串(陣列、包裝物件、自訂toString之物件於修前經String()轉換而放行)
+        //spec K2、V5: 帶預設值之位置參數視同opt鍵, null視為未給而取預設(與count、amount一致; 原null被拒絕, 預設值只擋undefined)
         let msg = `invalid button: must be one of 'left', 'right', 'middle'`
-        let good = { '\'left\'': 'left', '\'LEFT\'': 'left', '\'Right\'': 'right', '\'middle\'': 'middle', 'undef': 'left' }
-        let bad = ['null', '\'\'', '\'x\'', '\'SECRET99\'', '\' left\'', '5', 'true', '{}', '[\'left\']', 'new String', 'toString object', 'symbol']
+        let good = { '\'left\'': 'left', '\'LEFT\'': 'left', '\'Right\'': 'right', '\'middle\'': 'middle', 'undef': 'left', 'null': 'left' }
+        let bad = ['\'\'', '\'x\'', '\'SECRET99\'', '\' left\'', '5', 'true', '{}', '[\'left\']', 'new String', 'toString object', 'symbol']
         let tails = {
             mouseClick: (b) => ['number:10', 'number:20', `string:${b}`, 'number:1'],
             mouseDblClick: (b) => ['number:10', 'number:20', `string:${b}`, 'number:2'],
@@ -291,6 +292,37 @@ describe('ensureBins之opt', function () {
         let all = Object.keys(await ensureBins()).sort()
         assert.deepStrictEqual(Object.keys(await ensureBins(null)).sort(), all)
         assert.ok(all.length > 2)
+    })
+
+    it('不採用之鍵(注入用之fs、path、spawn、crypto、Readable、pipeline,與pkgRoot、floatingManifestUrl、callerOpt)由下層忽略: 給任何值皆照舊取檔(原為前四者無效即E_ARG)', async function () {
+        //改由wsemi fsEnsureBins之callerOpt單點檢測(輸入參數之檢測機制V4、V11): 注入鍵與本套件自給之鍵不由使用端決定
+        for (let v of [5, 'abc', true, null, {}, [], () => {}]) {
+            let r = await ensureBins({ names: 'zclick.ahk', fs: v, path: v, spawn: v, crypto: v, Readable: v, pipeline: v, pkgRoot: v, floatingManifestUrl: v, callerOpt: v })
+            assert.deepStrictEqual(Object.keys(r), ['zclick.ahk'], `值為${typeof v}`)
+        }
+    })
+
+    it('讀取即拋錯之鍵(存取器)視為未給, 不拋原生錯誤、不被讀取到使用(原為floatingManifestUrl之存取器拋錯即E_ARG)', async function () {
+        let hit = 0
+        let o = { names: 'zclick.ahk' }
+        Object.defineProperty(o, 'floatingManifestUrl', {
+            get() {
+                hit++
+                throw new Error('getter floatingManifestUrl')
+            },
+            enumerable: true,
+            configurable: true,
+        })
+        let r = await ensureBins(o)
+        assert.deepStrictEqual(Object.keys(r), ['zclick.ahk'])
+        assert.ok(hit <= 1, '不被重複讀取')
+    })
+
+    it('自有而不可列舉之names亦讀取(下層以自有屬性描述讀取; 原只收可列舉鍵而忽略, 回傳全部檔)', async function () {
+        let o = {}
+        Object.defineProperty(o, 'names', { value: 'zdrag.ahk', enumerable: false, configurable: true })
+        let r = await ensureBins(o)
+        assert.deepStrictEqual(Object.keys(r), ['zdrag.ahk'])
     })
 })
 

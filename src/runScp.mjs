@@ -1,8 +1,6 @@
-import fs from 'fs'
 import JSON5 from 'json5'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
-import isobj from 'wsemi/src/isobj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isarr1 from 'wsemi/src/isarr1.mjs'
 import isPlainObj from 'wsemi/src/isPlainObj.mjs'
@@ -10,17 +8,34 @@ import iseint from 'wsemi/src/iseint.mjs'
 import cint from 'wsemi/src/cint.mjs'
 import delay from 'wsemi/src/delay.mjs'
 import pmSeries from 'wsemi/src/pmSeries.mjs'
+import fsReadText from 'wsemi/src/fsReadText.mjs'
+import chkFsResult from 'wsemi/src/chkFsResult.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
 import mk from './mousekey.mjs'
 
 
+//parseScript, 解析JSON5文字: 失敗時拋固定詞彙之錯誤, 不含檔案內容(JSON5之原訊息帶出無效字元), 只附行列號(數字)
+let parseScript = (j) => {
+    try {
+        return JSON5.parse(j)
+    }
+    catch (err) {
+        let ln = err ? err.lineNumber : undefined
+        let col = err ? err.columnNumber : undefined
+        let pos = (Number.isSafeInteger(ln) && Number.isSafeInteger(col)) ? ` (line ${ln}, column ${col})` : ''
+        throw new Error(`runScp: failed to parse the script file${pos}`)
+    }
+}
+
 let loadScript = async (fp) => {
 
-    let j = fs.readFileSync(fp, 'utf8')
-    let data = JSON5.parse(j)
+    //讀檔失敗改拋固定詞彙之錯誤: 原生錯誤之訊息帶出路徑, 此處不含路徑, 保留系統錯誤碼code
+    let j = chkFsResult(fsReadText(fp), 'runScp: failed to read the script file')
+    let data = parseScript(j)
 
     //單一腳本物件視為只有一個腳本物件之陣列
-    if (isobj(data)) {
+    if (isPlainObj(data)) {
         data = [data]
     }
 
@@ -191,13 +206,14 @@ let runSps = async (scripts, trace) => {
  *
  * @param {String} inputFile 輸入腳本檔路徑
  * @param {Object} [opt={}] 輸入設定物件，預設{}
- * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；sp為腳本物件序號、rp為重複次序、step為步驟序號，皆從1起算；type為'empty'時為腳本無內容而即將返回，'start'時為即將開始執行(含nSp為腳本物件數量)，'step'時為即將點擊(含sp、rp、step、x、y)，'stepWait'時為點擊後即將等待步驟延遲(含sp、rp、step、ms，僅ms大於0時)，'repeatWait'時為該次重複之步驟皆完成而即將等待重複延遲(含sp、rp、ms，僅ms大於0時)，'repeat'時為該次重複(含其延遲)完成(含sp、rp)，'error'時為步驟之點擊拋錯而即將向外拋出(含sp、rp、step；腳本內容之檢測先於任何事件，無效時直接拒絕而不發事件)，'finish'時為全部執行完畢而即將返回；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響執行與結果，預設null
- * @returns {Promise} 回傳Promise，resolve代表執行完畢(repeat為負數時永不resolve)；腳本檔無法讀取或解析、腳本內容無效時reject，先於任何點擊
+ * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，只收opt自有之函數(opt須為一般物件，類別實例與繼承而來者、讀取拋錯者視為未給，不拋錯)，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；sp為腳本物件序號、rp為重複次序、step為步驟序號，皆從1起算；type為'empty'時為腳本無內容而即將返回，'start'時為即將開始執行(含nSp為腳本物件數量)，'step'時為即將點擊(含sp、rp、step、x、y)，'stepWait'時為點擊後即將等待步驟延遲(含sp、rp、step、ms，僅ms大於0時)，'repeatWait'時為該次重複之步驟皆完成而即將等待重複延遲(含sp、rp、ms，僅ms大於0時)，'repeat'時為該次重複(含其延遲)完成(含sp、rp)，'error'時為步驟之點擊拋錯而即將向外拋出(含sp、rp、step；腳本內容之檢測先於任何事件，無效時直接拒絕而不發事件)，'finish'時為全部執行完畢而即將返回；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響執行與結果，預設null
+ * @returns {Promise} 回傳Promise，resolve代表執行完畢(repeat為負數時永不resolve)；腳本檔無法讀取或解析、腳本內容無效時reject，先於任何點擊；讀取失敗之訊息為固定詞彙'runScp: failed to read the script file'(附系統之code，不含路徑)，解析失敗為'runScp: failed to parse the script file'(可附' (line L, column C)'之行列號，不含檔案內容)
  */
 let runScp = async (inputFile, opt = {}) => {
 
-    //trace, 觀察回調(opt.onTrace), 未給時為null
-    let trace = getTrace(opt)
+    //trace, 觀察回調(opt.onTrace), 未給時為null: 只收opt自有之onTrace(dspec V4、V11), 不讓getTrace讀整個opt(會讀到繼承之鍵)
+    let rd = getOptReader('w-mousekey runScp', opt, { keys: ['onTrace'] })
+    let trace = getTrace({ onTrace: rd.read('onTrace') })
 
     let sps = await loadScript(inputFile)
 

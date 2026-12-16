@@ -1,4 +1,3 @@
-import fs from 'fs'
 import isbol from 'wsemi/src/isbol.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
@@ -17,16 +16,6 @@ let getCenter = (r) => {
     return {
         cx,
         cy,
-    }
-}
-
-//isUsableFolder, 路徑(跟進目錄連結)是否為資料夾: 指向資料夾之目錄連結可寫入, 而fsIsFolder、fsCreateFolder只認資料夾本身
-let isUsableFolder = (fd) => {
-    try {
-        return fs.statSync(fd).isDirectory()
-    }
-    catch (err) {
-        return false
     }
 }
 
@@ -101,8 +90,8 @@ let ckPic = async(name, opt = {}) => {
         throw new Error('invalid opt.fdTar: must be an existing folder')
     }
 
-    //check fdTmp, 建夾失敗即中止(先於截圖); 指向資料夾之目錄連結照舊可用
-    if (!isUsableFolder(fdTmp)) {
+    //check fdTmp, 建夾失敗即中止(先於截圖); followLink跟進連結: 指向資料夾之目錄連結可寫入, 照舊可用而不重建
+    if (!fsIsFolder(fdTmp, { followLink: true })) {
         chkFsResult(fsCreateFolder(fdTmp), 'ckPic: failed to create the folder of opt.fdTmp')
     }
 

@@ -1,4 +1,3 @@
-import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import delay from 'wsemi/src/delay.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
@@ -19,27 +18,27 @@ import ckPic from './ckPic.mjs'
  * @param {Object} [opt={}] 輸入設定物件，預設{}
  * @param {Integer|String} [opt.numMax=60] 輸入最大輪數，非負安全整數(收數字字串，Infinity無效)，預設60，給了而無效即拒絕
  * @param {Number|String} [opt.timeDelay=1500] 輸入每輪皆失敗後之等待毫秒數，有效數字0~2147483647(收數字字串，可帶小數)，預設1500
- * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；type為'round'時為即將進行第i輪(含i為輪次從1起算、numMax為最大輪數)，'check'時為ckPic已完成一張圖之辨識(含i、name為圖檔名稱、ok為是否辨識成功)，'wait'時為該輪皆失敗而即將等待(含i、timeDelay為opt.timeDelay之值)，'found'時為辨識成功而即將回傳true(含i、name)，'giveUp'時為全部輪數皆失敗而即將回傳false(含numMax)，'error'時為ckPic拋錯而即將向外拋出(含i、name)；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響輪詢與結果，預設null
+ * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，只收opt自有之函數(繼承而來者、讀取拋錯者視為未給，不拋錯)，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；type為'round'時為即將進行第i輪(含i為輪次從1起算、numMax為最大輪數)，'check'時為ckPic已完成一張圖之辨識(含i、name為圖檔名稱、ok為是否辨識成功)，'wait'時為該輪皆失敗而即將等待(含i、timeDelay為實際使用之等待毫秒數，即opt.timeDelay轉換後之值，無效者為預設1500)，'found'時為辨識成功而即將回傳true(含i、name)，'giveUp'時為全部輪數皆失敗而即將回傳false(含numMax)，'error'時為ckPic拋錯而即將向外拋出(含i、name)；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響輪詢與結果，預設null
  * @returns {Promise} 回傳Promise，resolve回傳布林，true代表有一張圖辨識成功，false代表嘗試完全部輪數皆失敗
  */
 let waitPics = async(names, opt = {}) => {
     //waitPics是偵測若有一張圖成功就可結束, 若都失敗則須於嘗試完全部次數才能結束
     let b = false
 
-    //trace, 觀察回調(opt.onTrace), 未給時為null
-    let trace = getTrace(opt)
-
     //names, 單一非空字串或非空陣列且每個名稱皆為單一路徑段, 取其快照: 無效即拒絕, 先於opt之讀取與任何輪次(否則非陣列之names會空轉numMax輪才回傳false)
     names = getNames(names)
 
-    let rd = getOptReader('w-mousekey waitPics', opt)
+    //rd, 本層自用之鍵(numMax、timeDelay、onTrace)依序預讀, 其後才讀opt.debug與opt.funLog(dspec V11)
+    let rd = getOptReader('w-mousekey waitPics', opt, { keys: ['numMax', 'timeDelay', 'onTrace'] })
 
     //numMax, 決定是否嘗試辨識與點擊之上限: 給了而無效即拒絕(不取預設), 先於任何輪次
     let numMax = rd.strictInt('numMax', 60, { min: 0 }, 'a non-negative integer')
 
-    //timeDelay, 計時毫秒可帶小數
-    let timeDelay = rd('timeDelay', undefined, (v) => isenum(v, { use: 'timer' }), 'a number from 0 to 2147483647', '1500')
-    timeDelay = timeDelay === undefined ? 1500 : Number(timeDelay)
+    //timeDelay, 計時毫秒可帶小數: 非預期之輸入取預設1500
+    let timeDelay = rd.num('timeDelay', 1500, { use: 'timer' }, 'a number from 0 to 2147483647')
+
+    //trace, 觀察回調(opt.onTrace), 未給時為null: 只收opt自有之onTrace且於業務鍵之後讀(dspec V4、V11), 不讓getTrace讀整個opt(會讀到繼承之鍵)
+    let trace = getTrace({ onTrace: rd.read('onTrace') })
 
     for (let i = 1; i <= numMax; i++) {
         console.log(`waitPics names[${names}]...`, i)

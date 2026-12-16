@@ -6,8 +6,8 @@
 //   'Return'      -> '{Enter}'
 //   'super+l'     -> '#l'
 
-import trim from 'lodash-es/trim.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import trim from 'wsemi/src/trim.mjs'
 
 
 let MODIFIERS = {

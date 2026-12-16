@@ -2,6 +2,20 @@
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
 
+## 2026-12-15 改用 wsemi 既有函數與低缺陷修正(mk1221;規則 R14)
+
+- **以「有鑑別力之對拍」驗純替換**:`ensureBins` 一行化以 30 案離線矩陣對拍(非一般物件 9 類、注入鍵、存取器、不可列舉鍵等,逐案記訊息／`code`／`step`):24 案全同、6 案不同,**差異清單本身就是交付物**(注入鍵由使用端給了無效值原 `E_ARG` 現忽略等),README〈Breaking changes〉逐項列出;`waitPics` 之 `timeDelay` 以 35 值語料對拍(僅 `-0`／`'-0'` 之事件值由 `-0` 變 `0`)、`names × opt` 64 格矩陣對拍(8 格差異皆為已撤銷之 Proxy 或拋錯之存取器,原拋原生錯誤、現改固定訊息或視為未給,先 names 後 opt 之順序不變);`trim` 33.7 萬字串(全 BMP 單碼點、兩側／夾中、2 萬隨機)與 `isobj`／`isPlainObj` 於 JSON5 值域之對拍皆 0 差異.探測腳本放 `./tmp/`,結案前複製至任務資料夾;**要證明「順序不變」須把兩個錯誤同時餵入**(無效 `names` ＋ 不可讀之 `opt`),只測單一錯誤看不出先後.
+- **把「讀整個物件」改為「讀一個鍵」時之連帶行為**:`getTrace(opt)` 改 `getTrace({ onTrace: rd.read('onTrace') })` 後,`getOptReader` 之 V4 使「類別實例 `opt` 之 `onTrace`」不再被採用(`runScp` 之 `opt` 無嚴格鍵,故靜默視為未給而非拋錯);`rd.read` 對已撤銷之 Proxy／存取器拋錯回未給.這是規格要求之後果,不是缺陷,但須寫入 README 與測試(`unit-optRead`),不得靠「測試仍綠」帶過.
+- **原子寫入之 `createParent` 預設為 `true`**:wsemi `fsWriteBufferAtomic` 預設會建立缺少之上層資料夾,與原 `fs.writeFileSync`(上層須已存在)語意不同;直接替換會使呼叫端給錯路徑時靜默建出資料夾.本套件三處皆明給 `createParent: false`;代價是上層不存在與目標為資料夾時錯誤為字串(無 `code`),測試分開斷言(有 `code` 者只斷言系統層之唯讀目標).
+- **假子行程餵 chunk 驗串流解析**:`recScp` 之子行程改以 `EventEmitter` 假物件取代 `cp.spawn`(`test/tools/recScpChunksChild.mjs` 於子行程內替換並 `process.emit('SIGINT')` 收尾),依計畫 `[{ text, wait }]` 逐 chunk 發送;切分位置以「窮舉單點與雙點切分」＋「逐字元」＋「固定種子隨機切分」三種驗等價(純函數層 `unit-recParser`),接線層(`unit-recScpChunks`)只驗代表性切法與 `delay` 之基準;不起 AutoHotkey.
+- **假時鐘與 opencv 首次載入**:`waitPics` 之 `timeDelay` 表以 `mock.timers`(只 `setTimeout`)推進,須先以一次真實呼叫完成 opencv 之載入(沿用 `unit-waitPicsTrace` 既有作法與其註解「假時鐘期間不得首次載入」;未單獨驗證不暖機之後果).
+- **警告去重表為行程內共用**:`opt.debug` 之警告同一 tag＋key 每個行程只出一次,測試中「debug 關時不警告」與「有效值不警告」之斷言須排在會警告之案**之前**,否則已被去重而失去鑑別力;警告之案本身只能斷言一次.
+- **wsemi `oc.toRgb` 失敗時先 `console.log(err)`**:測試以暫時換掉 `console.log` 靜音(`finally` 還原);判定有效顏色只能 `try/catch` 包 `toRgb`(已入 feedback).
+- **mutcheck 之範圍**:改動行含新增檔(`src/recParser.mjs` 全檔);`--test-files` 排除會實際截桌面之 `unit-screen`、`api-ensureBins`(190 次變異各跑一次會反覆截圖),`src/screen.mjs` 之變異改由 `unit-fileIo`(替身)擊殺.約 33 分鐘(190 項,序列).
+- **mutcheck 首輪存活之形狀(14 項,12 項補案、2 項等價)**:①**後備字樣**(`err || 'read failed'`):只有拋出假值時才走後備,真實之 fs 錯誤永遠為物件,測試須以替身讓讀檔拋 `undefined`／`null`／`0`／`''`／字串;②**模板插值**(進度行之 `c.x`、`c.y`、`delay`):既有案只斷言副作用(寫出之檔),須另斷言 stdout 行;③**界線值**(尾段上限 256 對 257、`ignored > 0` 對 `> 1`):各補「恰在界線」與「剛超過」之案;④**呼叫引數／選項**(`fsIsFolder(fp, { followLink: true })`):須有跟進連結之夾具(目錄連結建不出時略過並印出原因);⑤**成對條件之 `&&`**(JSON5 錯誤之行與列皆為安全整數才附位置):補只有行、只有列、非整數之案;⑥**逾時列**(`getOptReader(…, undefined, …)` 使 opt 被忽略,`unit-optRead` 之 `before` 以 `numMax: 1` 呼叫 `waitPics` 卻走預設 60 輪而逾 60 秒):以 `--timeout-min 150` 重跑可轉被殺,但**以 `before` 之逾時擊殺,不是專屬斷言**.
+- **等價判定須附可重跑之對拍**:`isColorStr` 之 `catch` 不回傳(`undefined` 對 `false`)與 `getOptReader` 之 tag 引數,以 `getOptReader` 原寫法／變異寫法逐項對拍(輸入含非字串、空字串、無法解析之顏色、繼承、類別實例、存取器拋錯、已撤銷之 Proxy;比對回傳值、console 輸出與 funLog 資訊),並附 2 項負對照(check 恆回 true;改以會警告之 `rd` 取值使 tag 不同)證對拍有鑑別力.
+- **修前紅鏡像之殘留**:以修前之 `src/` 鏡像跑 `unit-fileIo` 時,舊程式之暫存截圖(`w-mousekey-shot-<pid>-<n>.png`,無 `finally`)會殘留於使用者暫存夾;跑完須只刪本次所產之檔(以行程號辨識).系統暫存夾內舊日期之同名殘留(本輪以前)為原缺陷之遺跡,不屬本輪,未刪.
+
 ## 2026-12-14 收嚴殘項:固定詞彙、按鍵名白名單、腳本先全檢再執行(mk1179;規則 R13)
 
 - **「執行前檢測」與「執行中判斷」須是同一個函式、且只讀一次**:`runScp` 原本在執行迴圈內逐步判 `x`／`y`,第二步無效時第一步已點擊.改為 `getScript`／`getStep` 於 `runScp` 一開頭把全部腳本與步驟轉成快照(型別已定、值已轉),`runSps` 只執行快照,不再重新判斷;故「檢測值＝使用值」(dspec K4)與「先檢測再動作」(V17)同時成立.測試以 `x:'5', y:' -6 ', delay:'abc'` 這類「可轉值」之輸入驗證兩處不會判成不同結果.

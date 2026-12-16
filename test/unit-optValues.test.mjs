@@ -151,6 +151,86 @@ describe('opt值之檢測與轉換', function () {
             }
         })
 
+        //quiet, 靜音console.log之期間執行fn(wsemi color.mjs於解析失敗時先console.log(err)再拋錯, 與被測物無關之雜訊)
+        let quiet = async (fn) => {
+            let log = console.log
+            console.log = () => {}
+            try {
+                return await fn()
+            }
+            finally {
+                console.log = log
+            }
+        }
+
+        it('drawBorderColor: 可解析之顏色字串(名稱、#十六進位、rgb())照所給繪製, 兩個函數同一判定; 與預設(#f00)不同', async function () {
+            //spec K3: 有效者採用; 鑑別力: 藍(#00f)與預設紅之像素須不同
+            let def = await drawn('bc-def', {})
+            let defC = await circled('bc-c-def', {})
+            let blue = await drawn('bc-blue', { drawBorderColor: '#00f' })
+            let blueC = await circled('bc-c-blue', { drawBorderColor: '#00f' })
+            assert.strictEqual(blue.equals(def), false, '合成圖無法分辨線色(calcSimilarityAndDraw)')
+            assert.strictEqual(blueC.equals(defC), false, '合成圖無法分辨線色(screenAndDrawCircle)')
+            for (let [i, v] of ['blue', 'rgb(0, 0, 255)', '#0000ff', ' #00f '].entries()) {
+                let r = await drawn(`bc-ok${i}`, { drawBorderColor: v })
+                assert.strictEqual(r.equals(blue), true, `calcSimilarityAndDraw drawBorderColor=${v}`)
+                let rc = await circled(`bc-c-ok${i}`, { drawBorderColor: v })
+                assert.strictEqual(rc.equals(blueC), true, `screenAndDrawCircle drawBorderColor=${v}`)
+            }
+        })
+
+        it('drawBorderColor: 非字串、空字串、無法解析者取預設\'#f00\'(原為拋invalid color), 不拋錯, 兩個函數皆然', async function () {
+            //spec 〈輸入參數之檢測機制〉K3: 不影響安全之選項無效即取預設; 與合成圖之鑑別力: 預設紅須不同於藍
+            let def = await drawn('bc-def2', {})
+            let defC = await circled('bc-c-def2', {})
+            let blue = await drawn('bc-blue2', { drawBorderColor: '#00f' })
+            assert.strictEqual(blue.equals(def), false, '合成圖無法分辨線色')
+            let bad = ['zzz', 'SECRET99', '#ggg', '#00f8', '', '  ', 5, true, false, null, {}, [], () => '#00f']
+            for (let [i, v] of bad.entries()) {
+                let label = `drawBorderColor=${typeof v}`
+                let r = await quiet(() => drawn(`bc-bad${i}`, { drawBorderColor: v }))
+                assert.ok(r.equals(def), `calcSimilarityAndDraw ${label}`)
+                let rc = await quiet(() => circled(`bc-c-bad${i}`, { drawBorderColor: v }))
+                assert.ok(rc.equals(defC), `screenAndDrawCircle ${label}`)
+            }
+        })
+
+        it('drawBorderColor: 無效者於opt.debug為true時以funLog警告(同其他鍵, 每tag一次), 訊息不含所給之值; 有效者與debug未開者不警告', async function () {
+            let secret = 'SECRET-COLOR-99'
+            //警告之去重表為行程內共用(每個tag與key一次): debug未開(含'true'字串、其他非true之值)與有效者之檢查須先於會警告者, 否則被去重而斷言失去鑑別力
+            let none = []
+            let warnOrig = console.warn
+            console.warn = (m) => none.push(m)
+            try {
+                await quiet(() => drawn('bc-dbg-off', { drawBorderColor: secret, funLog: (m) => none.push(m) }))
+                await quiet(() => circled('bc-dbg-off2', { drawBorderColor: secret, debug: 'true', funLog: (m) => none.push(m) }))
+                await quiet(() => drawn('bc-dbg-off3', { drawBorderColor: secret, debug: 1, funLog: (m) => none.push(m) }))
+                await drawn('bc-dbg-ok', { drawBorderColor: '#00f', debug: true, funLog: (m) => none.push(m) })
+                await circled('bc-dbg-ok2', { drawBorderColor: '#00f', debug: true, funLog: (m) => none.push(m) })
+            }
+            finally {
+                console.warn = warnOrig
+            }
+            assert.deepStrictEqual(none, [], 'debug未開(非true)與有效者不得警告')
+            let msgsA = []
+            await quiet(() => drawn('bc-dbg-a', { drawBorderColor: secret, debug: true, funLog: (m, info) => msgsA.push([m, info]) }))
+            assert.strictEqual(msgsA.length, 1, 'calcSimilarityAndDraw應警告一次')
+            assert.strictEqual(msgsA[0][0], '[w-mousekey calcSimilarityAndDraw] invalid opt.drawBorderColor: must be a valid color string, using default \'#f00\'')
+            assert.deepStrictEqual(msgsA[0][1], { fn: 'w-mousekey calcSimilarityAndDraw', reason: 'invalid', key: 'drawBorderColor' })
+            assert.ok(!msgsA[0][0].includes(secret), '警告不得含所給之值')
+            //再給一次無效值: 同tag同key不重複警告
+            let again = []
+            await quiet(() => drawn('bc-dbg-a2', { drawBorderColor: secret, debug: true, funLog: (m) => again.push(m) }))
+            assert.deepStrictEqual(again, [])
+            //另一個函數有自己之tag
+            let msgsB = []
+            await quiet(() => circled('bc-dbg-b', { drawBorderColor: secret, debug: true, funLog: (m, info) => msgsB.push([m, info]) }))
+            assert.strictEqual(msgsB.length, 1, 'screenAndDrawCircle應警告一次')
+            assert.strictEqual(msgsB[0][0], '[w-mousekey screenAndDrawCircle] invalid opt.drawBorderColor: must be a valid color string, using default \'#f00\'')
+            assert.deepStrictEqual(msgsB[0][1], { fn: 'w-mousekey screenAndDrawCircle', reason: 'invalid', key: 'drawBorderColor' })
+            assert.ok(!msgsB[0][0].includes(secret))
+        })
+
         it('useToGray: 只收布林(B1), 字串\'true\'視為未給(取預設false)', async function () {
             //畫面無目標圖時, 灰階(相關係數)與彩色(平方差)之相似度不同, 故可分辨所採模式
             let fpOther = path.join(dir, 'screen-other.png')

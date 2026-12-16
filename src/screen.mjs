@@ -1,11 +1,12 @@
 import fs from 'fs'
-import os from 'os'
-import path from 'path'
 import sharp from 'sharp'
 import screenshot from 'screenshot-desktop'
 import execProcess from 'wsemi/src/execProcess.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
-import fsDeleteFile from 'wsemi/src/fsDeleteFile.mjs'
+import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
+import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
+import fsWriteBufferAtomic from 'wsemi/src/fsWriteBufferAtomic.mjs'
+import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import ensureBins from './ensureBins.mjs'
 
 
@@ -14,7 +15,6 @@ let SCREEN_EXE = 'screenCapture_1.3.2.exe'
 
 let _initialized = false
 let _externalScreenshot = null
-let _shotSeq = 0
 
 
 /**
@@ -55,16 +55,30 @@ async function getScreenWin32() {
     let bins = await ensureBins({ names: SCREEN_EXE })
     let fpExe = bins[SCREEN_EXE]
 
-    //output, 放在系統temp
-    _shotSeq += 1
-    let fpOut = path.join(os.tmpdir(), `w-mousekey-shot-${process.pid}-${_shotSeq}.png`)
+    //output, 放在系統temp: 檔名由genTmpFilePath產生(含pid與亂數, 並行亦不撞名; 只產生路徑不建檔, 由截圖exe寫出)
+    let fpOut = genTmpFilePath('png', { prefix: 'w-mousekey-shot-' })
 
-    //以完整路徑直接執行exe, 截全螢幕存成png (execProcess的windowsHide已內建, 避免閃出console視窗)
-    await execProcess(fpExe, [fpOut], { mode: 'execFile' })
+    let img = null
+    try {
 
-    //read & cleanup, 刪除失敗(回結果物件, 不拋錯)不影響取得之圖
-    let img = fs.readFileSync(fpOut)
-    fsDeleteFile(fpOut)
+        //以完整路徑直接執行exe, 截全螢幕存成png (execProcess的windowsHide已內建, 避免閃出console視窗)
+        await execProcess(fpExe, [fpOut], { mode: 'execFile' })
+
+        //read, 失敗改拋固定詞彙之錯誤(原生錯誤之訊息帶出路徑), 保留系統錯誤碼code
+        try {
+            img = fs.readFileSync(fpOut)
+        }
+        catch (err) {
+            chkFsResult({ error: err || 'read failed' }, 'screen: failed to read the screenshot file')
+        }
+
+    }
+    finally {
+
+        //cleanup, 截圖失敗(exe拒絕或非0結束)、讀檔失敗或成功皆刪除暫存圖; 刪除失敗(回結果物件, 不拋錯)與檔案不存在皆不影響取得之圖與原本之錯誤
+        fsDeleteFileSafe(fpOut)
+
+    }
 
     return img
 }
@@ -121,8 +135,8 @@ async function screenFullSave(fp) {
     //screenshot
     let img = await getScreen()
 
-    //writeFileSync
-    fs.writeFileSync(fp, img)
+    //fsWriteBufferAtomic, 原子寫入(中途中止不留半份圖檔); 不建立上層資料夾(同原writeFileSync: 上層須已存在, 不於呼叫者未指定之位置建資料夾); 失敗改拋固定詞彙之錯誤(不含路徑), 系統錯誤保留code
+    chkFsResult(fsWriteBufferAtomic(fp, img, { createParent: false }), 'screen: failed to write the image file')
 
     return img
 }
@@ -137,8 +151,8 @@ async function screenSave(x, y, width, height, fp) {
         .extract({ left: x, top: y, width, height })
         .toBuffer()
 
-    //writeFileSync
-    fs.writeFileSync(fp, buffer)
+    //fsWriteBufferAtomic, 原子寫入(同screenFullSave)
+    chkFsResult(fsWriteBufferAtomic(fp, buffer, { createParent: false }), 'screen: failed to write the image file')
 
     return buffer
 }
