@@ -18,6 +18,7 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 - 不適用:由外部程式或 AI agent 以 HTTP 操控主機,請用 `w-screenctl`
 - 不適用:網頁 DOM 層級之操作(請用 Playwright;瀏覽器啟動可用 `w-playwright`)
 - 不適用:錄製鍵盤、滑鼠右鍵或拖曳(錄製只偵測左鍵點擊)
+- 其他作業系統:可安裝與 `import`;操作滑鼠鍵盤與錄製之函數以 `operating system is not windows` 拒絕,不下載執行檔
 
 ## API 一覽
 <!-- wpt:api:start files=mousekey.mjs,screen.mjs,compare.mjs,ckPic.mjs,ckPics.mjs,waitPics.mjs,runScp.mjs,recScp.mjs,keySyntax.mjs,ensureBins.mjs -->

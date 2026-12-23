@@ -326,3 +326,12 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `.npmignore`缺`/bin/*`,`!/bin/manifest.json`,`/bin-cache/`,`*.exe` | `unit-binManifest`:T1;`unit-npmPack` |
 | 清單sha256/size/commit/name/mode錯 | `unit-binManifest`:schema,M4,T2,提交位元組比對 |
 | 加`postinstall` | `unit-binManifest`:no install scripts |
+
+## R15 非 Windows 之拒絕(2026-12-23)
+
+- **規則**:本套件之執行檔皆為 Windows 版;實際執行之入口於取得執行檔(下載)、刪除、寫檔之前檢查 `process.platform`,非 `win32` 即以固定訊息 `operating system is not windows` 拒絕(與 w-ffmpeg、w-html2docx 相同).`import` 不拋錯;`ensureBins`(預先取得執行檔)不受限,供於他機備妥離線鏡像;無效參數之訊息優先.
+- **站點**(全集):`src/mousekey.mjs` 之 `moukeyAhk`、`src/recScp.mjs`;`src/screen.mjs` 只在 `win32` 才用本套件之截圖執行檔,其他平台走 screenshot-desktop,刻意不擋.以 `mousekey.init`、`screen.init` 注入替身者不經此檢查.
+- **why**:於 Linux 安裝本套件而未用到該功能者不受影響;用到時若不檢查,會先下載 Windows 執行檔再以系統錯誤(`spawn EACCES`)失敗,看不出原因.
+- **盤點**:`git grep -nE "ensureBins\(|ensureTools\(" -- src`,每個會接著執行該檔之呼叫端,其前須有平台檢查.
+- **測試**:`test/unit-notWindows.test.mjs`(改寫 `process.platform`、離線且空快取;拿掉檢查即轉紅).
+

@@ -61,6 +61,11 @@ let recScp = async (fp) => {
         throw new Error('invalid fp: must be a file path')
     }
 
+    //僅支援Windows: 先於下載與執行檢查
+    if (process.platform !== 'win32') {
+        throw new Error('operating system is not windows')
+    }
+
     //首次使用時自動下載AutoHotkey與錄製腳本並驗證, 腳本以絕對路徑交給AutoHotkey
     let bins = await ensureBins({ names: [AHK_EXE, AHK_RECORD] })
 

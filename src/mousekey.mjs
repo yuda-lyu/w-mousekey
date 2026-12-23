@@ -101,6 +101,11 @@ async function moukeyAhk(action, args = []) {
         throw new Error(`unknown action: ${action}`)
     }
 
+    //僅支援Windows: 先於下載與執行檢查, 否則於其他作業系統會先下載Windows執行檔再以系統錯誤失敗
+    if (process.platform !== 'win32') {
+        throw new Error('operating system is not windows')
+    }
+
     //首次使用時自動下載AutoHotkey與該動作之腳本並驗證, 各檔位於不同之內容定址資料夾, 腳本以絕對路徑交給AutoHotkey
     let bins = await ensureBins({ names: [AHK_EXE, scriptName] })
 
