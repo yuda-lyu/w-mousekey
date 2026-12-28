@@ -141,13 +141,13 @@
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>於畫面圖內尋找與目標圖最相似之位置，回傳相似度與位置</p>
-<p>圖檔不限格式與色彩模式(灰階、調色盤、16位元、CMYK、含透明者皆轉為8位元三通道之RGB再比對，透明度不計)</p></li></ul></dd>
+<p>圖檔不限格式與色彩模式(灰階、調色盤、16位元、CMYK、含透明者皆轉為8位元三通道之RGB再比對，透明度不計)；相對路徑以呼叫當下之工作目錄為準</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line231">line 231</a>
+        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line247">line 247</a>
     </li></ul></dd>
     
 
@@ -466,7 +466,7 @@
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve回傳物件{ similarity, x, y, width, height, scale }，x與y為最相似處之左上角於畫面圖內之位置，width與height為縮放後之目標圖尺寸；讀圖失敗(訊息不含路徑)、縮放後之目標圖邊長小於5或大於畫面圖時reject</p>
+    <p>回傳Promise，resolve回傳物件{ similarity, x, y, width, height, scale }，x與y為最相似處之左上角於畫面圖內之位置，width與height為縮放後之目標圖尺寸；讀圖或比對失敗(訊息為固定詞彙，不含路徑，系統錯誤保留code)、縮放後之目標圖邊長小於5或大於畫面圖時reject</p>
 </div>
 
 
@@ -504,13 +504,13 @@
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>於畫面圖內尋找與目標圖最相似之位置，並將該處框線標示於畫面圖後存為PNG檔</p>
-<p>fp之檢測先於讀圖；寫入為原子寫入，失敗時不留下寫了一半之檔，既有檔不變</p></li></ul></dd>
+<p>fp之檢測先於讀圖；寫入為原子寫入，失敗時不留下寫了一半之檔，既有檔不變；相對路徑以呼叫當下之工作目錄為準</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line262">line 262</a>
+        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line285">line 285</a>
     </li></ul></dd>
     
 
@@ -948,7 +948,7 @@
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve回傳物件{ similarity, x, y, width, height, scale, fp }，前六者同calcSimilarity，fp為所給之寫入路徑；讀圖、比對或寫檔失敗時reject，訊息不含路徑</p>
+    <p>回傳Promise，resolve回傳物件{ similarity, x, y, width, height, scale, fp }，前六者同calcSimilarity，fp為所給之寫入路徑；讀圖、比對、繪製或寫檔失敗時reject，訊息為固定詞彙，不含路徑</p>
 </div>
 
 
@@ -987,7 +987,7 @@
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳</p>
 <p>整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕。拒絕之訊息不含給定值(含資料夾或圖檔不存在之拒絕：固定為<code>invalid opt.fdTar: must be an existing folder</code>、<code>invalid name: must be the name of an existing png file in opt.fdTar</code>，不回顯路徑與名稱)</p>
-<p>name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與&lt;&gt;:&quot;|?*、尾端非點或空白、不為Windows保留裝置名)，否則拒絕，先於opt之讀取、截圖與寫檔</p>
+<p>name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與&lt;&gt;:&quot;|?*、尾端非點或空白、不為Windows保留裝置名)且至多247字元(衍生之檔名不逾255字元)，否則拒絕，先於opt之讀取、建立fdTmp、截圖與寫檔</p>
 <p>比對使用本次截圖之內容；{name}.all.png(截圖)與{name}.det.png(標示圖)只供查看，同名之並行呼叫各自比對與點擊，檔案以後寫者為準。目標圖不存在者於建立fdTmp與截圖之前即拒絕</p></li></ul></dd>
     
 
@@ -1099,7 +1099,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入圖檔名稱(不含副檔名)字串，單一路徑段之非空字串，必須參數，無效即拒絕</p></td>
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名)字串，單一路徑段之非空字串，至多247字元，必須參數，無效即拒絕</p></td>
         </tr>
 
     
@@ -1806,7 +1806,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，必須參數，無效即拒絕</p></td>
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，至多247字元，必須參數，無效即拒絕</p></td>
         </tr>
 
     
@@ -2549,7 +2549,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line32">line 32</a>
+        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line33">line 33</a>
     </li></ul></dd>
     
 
@@ -3946,13 +3946,14 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>錄製滑鼠左鍵點擊並於Ctrl+C時寫成腳本檔(供runScp執行)</p>
 <p>啟動AutoHotkey錄製滑鼠左鍵點擊之座標與間隔，直到收到Ctrl+C(SIGINT)才終止錄製、等錄製行程之輸出收完(至多2秒，逾時照已收到者)並將已錄得之步驟寫入fp，以process.exit結束行程(寫入成功離開碼0，失敗離開碼1)，故正常流程之回傳Promise永不resolve</p>
+<p>各步驟之delay為該次點擊到下一次點擊之間隔毫秒數(意義同runScp之點擊後等待)，最後一步為0，故重播時各次點擊之間隔同錄製時；開始錄製到第一次點擊之時間不寫入</p>
 <p>fp須為可寫入之檔案路徑(非空字串且不含NUL，非根或磁碟機代號，非以路徑分隔字元結尾，各段皆為Windows可接受之名稱且不逾255字元，上層資料夾已存在或可建立)且不得為既有之資料夾或唯讀檔，無效即拒絕，先於取得執行檔、啟動錄製與錄製(否則錄完才失敗而錄製內容全失)；錄製行程無法啟動(執行檔不存在、無權限等)或於Ctrl+C之前即結束時，Promise以固定詞彙之錯誤reject(訊息不含原生錯誤之文字與路徑，錯誤碼、離開碼或訊號名稱附於括號內)，不寫檔</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recScp.mjs.html">recScp.mjs</a>, <a href="recScp.mjs.html#line55">line 55</a>
+        <a href="recScp.mjs.html">recScp.mjs</a>, <a href="recScp.mjs.html#line57">line 57</a>
     </li></ul></dd>
     
 
@@ -4395,7 +4396,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line140">line 140</a>
+        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line145">line 145</a>
     </li></ul></dd>
     
 
@@ -4582,7 +4583,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗、逾時或區域超出螢幕時reject</p>
+    <p>回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗、逾時、區域超出螢幕或無效時reject，訊息為固定詞彙</p>
 </div>
 
 
@@ -4626,7 +4627,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line339">line 339</a>
+        <a href="compare.mjs.html">compare.mjs</a>, <a href="compare.mjs.html#line368">line 368</a>
     </li></ul></dd>
     
 
@@ -5169,7 +5170,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve代表已存檔；fp無效、截圖、繪製或寫檔失敗時reject，訊息不含路徑</p>
+    <p>回傳Promise，resolve代表已存檔；fp無效、截圖、繪製(含圓心非數字)或寫檔失敗時reject，訊息為固定詞彙，不含路徑</p>
 </div>
 
 
@@ -5213,7 +5214,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line123">line 123</a>
+        <a href="screen.mjs.html">screen.mjs</a>, <a href="screen.mjs.html#line128">line 128</a>
     </li></ul></dd>
     
 
@@ -5692,7 +5693,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve回傳該區域之PNG圖檔內容之Buffer；fp無效、截圖失敗、區域超出螢幕或寫檔失敗時reject，寫檔失敗之訊息不含路徑</p>
+    <p>回傳Promise，resolve回傳該區域之PNG圖檔內容之Buffer；fp無效、截圖失敗、區域超出螢幕或無效、寫檔失敗時reject，訊息為固定詞彙，不含路徑</p>
 </div>
 
 
@@ -6213,7 +6214,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束</p>
-<p>每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，於入口檢測並取快照(給了而無效即拒絕，先於第1輪，不發onTrace事件)，其後呼叫端改動opt不影響本次呼叫；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出</p>
+<p>每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，第numMax輪仍皆失敗即回傳false(其後無下一輪，不再等待)；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，於入口檢測並取快照(給了而無效即拒絕，先於第1輪，不發onTrace事件)，其後呼叫端改動opt不影響本次呼叫；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出</p>
 <p>names須為單一非空字串或非空陣列，且每個名稱皆為單一路徑段(同ckPic之name)，否則於入口即拒絕(先於任何輪次、截圖與寫檔，不空轉numMax輪)；檢測後使用其快照</p>
 <p>numMax給了而無效即拒絕(未給、null、undefined取預設)，timeDelay給了而非其種類者視為未給(取預設)；opt須為一般物件，非一般物件即拒絕；opt.debug為true時對改用預設之鍵輸出警告(可由opt.funLog接收)</p></li></ul></dd>
     
@@ -6329,7 +6330,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，必須參數，無效即拒絕</p></td>
+            <td class="description last"><p>輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，至多247字元，必須參數，無效即拒絕</p></td>
         </tr>
 
     
@@ -6478,7 +6479,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入每輪皆失敗後之等待毫秒數，有效數字0~2147483647(收數字字串，可帶小數)，預設1500</p></td>
+            <td class="description last"><p>輸入一輪皆失敗後到下一輪之等待毫秒數(最後一輪後不等待)，有效數字0~2147483647(收數字字串，可帶小數)，預設1500</p></td>
         </tr>
 
     
@@ -6518,7 +6519,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
                 </td>
             
 
-            <td class="description last"><p>輸入觀察回調函數，只收opt自有之函數(繼承而來者、讀取拋錯者視為未給，不拋錯)，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；type為'round'時為即將進行第i輪(含i為輪次從1起算、numMax為最大輪數)，'check'時為ckPic已完成一張圖之辨識(含i、name為圖檔名稱、ok為是否辨識成功)，'wait'時為該輪皆失敗而即將等待(含i、timeDelay為實際使用之等待毫秒數，即opt.timeDelay轉換後之值，無效者為預設1500)，'found'時為辨識成功而即將回傳true(含i、name)，'giveUp'時為全部輪數皆失敗而即將回傳false(含numMax)，'error'時為ckPic拋錯而即將向外拋出(含i、name)；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響輪詢與結果，預設null</p></td>
+            <td class="description last"><p>輸入觀察回調函數，只收opt自有之函數(繼承而來者、讀取拋錯者視為未給，不拋錯)，於內部事件發生當下同步呼叫，傳入一個凍結之事件物件{ type, ... }，供測試以事件(而非等待時間)同步與診斷；type為'round'時為即將進行第i輪(含i為輪次從1起算、numMax為最大輪數)，'check'時為ckPic已完成一張圖之辨識(含i、name為圖檔名稱、ok為是否辨識成功)，'wait'時為該輪皆失敗且尚有下一輪而即將等待(最後一輪無此事件；含i、timeDelay為實際使用之等待毫秒數，即opt.timeDelay轉換後之值，無效者為預設1500)，'found'時為辨識成功而即將回傳true(含i、name)，'giveUp'時為全部輪數皆失敗而即將回傳false(含numMax)，'error'時為ckPic拋錯而即將向外拋出(含i、name)；回調不帶接收者呼叫，其拋錯與回傳值皆忽略，不影響輪詢與結果，預設null</p></td>
         </tr>
 
     
@@ -6752,7 +6753,7 @@ sendCombo:  [combo]                   xdotool風格組合鍵字串 (如 'ctrl+v'
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 22:41:22 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 29 2026 03:40:54 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
