@@ -179,6 +179,46 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
             assert.deepStrictEqual(process.listeners('SIGINT'), sigintBefore, '拒絕時不得留下SIGINT監聽')
         })
 
+        it('fp之各段名稱與上層: Windows不接受之名稱(含中間之資料夾)、檔名過長、上層為檔案、唯讀之既有檔一律拒絕(固定訊息), 先於取得執行檔與啟動錄製', async function () {
+            let WIN = 'invalid fp: must not contain a name that is reserved on Windows or ends with a dot or space'
+            let UNDER = 'invalid fp: must be under a folder'
+            let fpFile = path.join(dir, 'a-file')
+            let fpRo = path.join(dir, 'readonly.json')
+            fs.writeFileSync(fpFile, 'x')
+            fs.writeFileSync(fpRo, '{}')
+            fs.chmodSync(fpRo, 0o444)
+            let bad = [
+                ['folder reserved name', path.join(dir, 'nul', 'rec.json'), WIN],
+                ['folder trailing dot', `${dir}/sub./rec.json`, WIN],
+                ['folder trailing space', `${dir}/sub /rec.json`, WIN],
+                ['reserved name', path.join(dir, 'con'), WIN],
+                ['trailing dot', path.join(dir, 'rec.json.'), WIN],
+                ['angle bracket', path.join(dir, 'a<b.json'), FILE],
+                ['question in folder', path.join(dir, 'a?b', 'rec.json'), FILE],
+                ['colon', path.join(dir, 'a:b.json'), FILE],
+                ['name of 256', path.join(dir, `${'a'.repeat(251)}.json`), 'invalid fp: file name too long'],
+                ['folder name of 256', path.join(dir, 'a'.repeat(256), 'rec.json'), 'invalid fp: file name too long'],
+                ['under a file', path.join(fpFile, 'rec.json'), UNDER],
+                ['deep under a file', path.join(fpFile, 'b', 'c', 'rec.json'), UNDER],
+                ['readonly file', fpRo, 'invalid fp: must be writable'],
+            ]
+            let tree0 = fs.readdirSync(dir).sort()
+            try {
+                for (let [label, v, message] of bad) {
+                    //spec: 錄完才於寫檔失敗則錄製內容全失
+                    let r = await settle(recScp(v), 1000)
+                    assert.strictEqual(r.state, 'rejected', `fp=${label}`)
+                    assert.strictEqual(r.error.message, message, `fp=${label}`)
+                }
+            }
+            finally {
+                fs.chmodSync(fpRo, 0o666)
+            }
+            assert.strictEqual(spawned.length, 0, '拒絕須先於啟動錄製')
+            assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒絕須先於取得執行檔')
+            assert.deepStrictEqual(fs.readdirSync(dir).sort(), tree0, '不得建立任何檔案或資料夾')
+        })
+
         it('fp為指向資料夾之目錄連結: 跟進連結後為資料夾, 拒絕(固定訊息), 先於取得執行檔與啟動錄製(fsIsFolder之followLink)', async function () {
             let links = openDirLinks(dir)
             if (!links.ok) {
@@ -213,10 +253,10 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
             }
         })
 
-        it('有效之檔案路徑照舊啟動錄製(正向對照): 尚不存在之檔、既有之檔(覆寫)皆可', async function () {
+        it('有效之檔案路徑照舊啟動錄製(正向對照): 尚不存在之檔、既有之檔(覆寫)、上層尚不存在(寫檔時建立)、長度恰255之檔名、保留裝置名加副檔名(可寫入)皆可', async function () {
             let fpOld = path.join(dir, 'old.json')
             fs.writeFileSync(fpOld, '{}')
-            for (let fp of [path.join(dir, 'new.json'), fpOld]) {
+            for (let fp of [path.join(dir, 'new.json'), fpOld, path.join(dir, 'none', 'deep', 'rec.json'), path.join(dir, `${'a'.repeat(250)}.json`), path.join(dir, 'nul.json')]) {
                 spawned = []
                 let nSigint = process.listeners('SIGINT').length //本輪開始時之Ctrl+C監聽數(不依賴前一輪已回收)
                 let pending = recScp(fp)

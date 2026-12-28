@@ -1,17 +1,21 @@
 import fs from 'fs'
 import sharp from 'sharp'
 import screenshot from 'screenshot-desktop'
-import execProcess from 'wsemi/src/execProcess.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
 import fsWriteBufferAtomic from 'wsemi/src/fsWriteBufferAtomic.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import ensureBins from './ensureBins.mjs'
+import execBin from './execBin.mjs'
+import getFpOut from './getFpOut.mjs'
 
 
 //Windows截圖exe名稱(須同bin/manifest.json之name)
 let SCREEN_EXE = 'screenCapture_1.3.2.exe'
+
+//MSG_WRITE, 存圖失敗(含入口檢測即知無法寫入者)之固定訊息
+let MSG_WRITE = 'screen: failed to write the image file'
 
 let _initialized = false
 let _externalScreenshot = null
@@ -61,8 +65,8 @@ async function getScreenWin32() {
     let img = null
     try {
 
-        //以完整路徑直接執行exe, 截全螢幕存成png (execProcess的windowsHide已內建, 避免閃出console視窗)
-        await execProcess(fpExe, [fpOut], { mode: 'execFile' })
+        //以完整路徑直接執行exe, 截全螢幕存成png
+        await execBin('screen', 'screenshot process', fpExe, [fpOut])
 
         //read, 失敗改拋固定詞彙之錯誤(原生錯誤之訊息帶出路徑), 保留系統錯誤碼code
         try {
@@ -109,6 +113,13 @@ async function getScreen() {
     return img
 }
 
+/**
+ * 截取整個螢幕
+ *
+ * Windows以外部之截圖程式截圖，逾60秒未完成即結束該程式並拒絕(訊息為固定詞彙，錯誤之code為'TIMEOUT')
+ *
+ * @returns {Promise} 回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗或逾時則reject，訊息不含路徑與外部程式之輸出
+ */
 async function screenFull() {
 
     //screenshot
@@ -117,6 +128,15 @@ async function screenFull() {
     return img
 }
 
+/**
+ * 截取螢幕之一個區域
+ *
+ * @param {Integer} x 輸入截取區域左上角X非負整數
+ * @param {Integer} y 輸入截取區域左上角Y非負整數
+ * @param {Integer} width 輸入截取區域寬正整數
+ * @param {Integer} height 輸入截取區域高正整數
+ * @returns {Promise} 回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗、逾時或區域超出螢幕時reject
+ */
 async function screen(x, y, width, height) {
 
     //screenshot
@@ -130,18 +150,44 @@ async function screen(x, y, width, height) {
     return buffer
 }
 
+/**
+ * 截取整個螢幕並存為PNG檔
+ *
+ * fp之檢測先於截圖；寫入為原子寫入，失敗時不留下寫了一半之檔，既有檔不變
+ *
+ * @param {String} fp 輸入寫入路徑字串，上層資料夾須已存在，已有同名檔者取代
+ * @returns {Promise} 回傳Promise，resolve回傳PNG圖檔內容之Buffer；fp無效、截圖或寫檔失敗時reject，訊息不含路徑
+ */
 async function screenFullSave(fp) {
+
+    //fpOut, 先於截圖檢測
+    let fpOut = getFpOut(fp, { msg: MSG_WRITE })
 
     //screenshot
     let img = await getScreen()
 
     //fsWriteBufferAtomic, 原子寫入(中途中止不留半份圖檔); 不建立上層資料夾(同原writeFileSync: 上層須已存在, 不於呼叫者未指定之位置建資料夾); 失敗改拋固定詞彙之錯誤(不含路徑), 系統錯誤保留code
-    chkFsResult(fsWriteBufferAtomic(fp, img, { createParent: false }), 'screen: failed to write the image file')
+    chkFsResult(fsWriteBufferAtomic(fpOut, img, { createParent: false }), MSG_WRITE)
 
     return img
 }
 
+/**
+ * 截取螢幕之一個區域並存為PNG檔
+ *
+ * fp之檢測先於截圖；寫入為原子寫入，失敗時不留下寫了一半之檔，既有檔不變
+ *
+ * @param {Integer} x 輸入截取區域左上角X非負整數
+ * @param {Integer} y 輸入截取區域左上角Y非負整數
+ * @param {Integer} width 輸入截取區域寬正整數
+ * @param {Integer} height 輸入截取區域高正整數
+ * @param {String} fp 輸入寫入路徑字串，上層資料夾須已存在，已有同名檔者取代
+ * @returns {Promise} 回傳Promise，resolve回傳該區域之PNG圖檔內容之Buffer；fp無效、截圖失敗、區域超出螢幕或寫檔失敗時reject，寫檔失敗之訊息不含路徑
+ */
 async function screenSave(x, y, width, height, fp) {
+
+    //fpOut, 先於截圖檢測
+    let fpOut = getFpOut(fp, { msg: MSG_WRITE })
 
     //screenshot
     let img = await getScreen()
@@ -152,7 +198,7 @@ async function screenSave(x, y, width, height, fp) {
         .toBuffer()
 
     //fsWriteBufferAtomic, 原子寫入(同screenFullSave)
-    chkFsResult(fsWriteBufferAtomic(fp, buffer, { createParent: false }), 'screen: failed to write the image file')
+    chkFsResult(fsWriteBufferAtomic(fpOut, buffer, { createParent: false }), MSG_WRITE)
 
     return buffer
 }

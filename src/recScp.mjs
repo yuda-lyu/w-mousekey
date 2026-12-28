@@ -1,16 +1,18 @@
 import { spawn } from 'child_process'
 import get from 'lodash-es/get.js'
-import chkPath from 'wsemi/src/chkPath.mjs'
-import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import ensureBins from './ensureBins.mjs'
+import getFpOut from './getFpOut.mjs'
 import createRecParser from './recParser.mjs'
 
 
 //AutoHotkey v2執行檔與錄製腳本之名稱(須同bin/manifest.json之name)
 let AHK_EXE = 'AutoHotkey64.exe'
 let AHK_RECORD = 'zrecord.ahk'
+
+//CLOSE_MAX, 收到Ctrl+C並終止錄製行程後, 等待其輸出排空('close')之上限毫秒數
+let CLOSE_MAX = 2000
 
 
 //toToken, 錯誤碼或訊號名稱(Node提供之固定詞彙, 如ENOENT、SIGTERM)只收大寫英數與底線, 其餘不採用(不把原生錯誤之文字與路徑帶入訊息)
@@ -43,23 +45,17 @@ let msgExit = (code, signal) => {
 /**
  * 錄製滑鼠左鍵點擊並於Ctrl+C時寫成腳本檔(供runScp執行)
  *
- * 啟動AutoHotkey錄製滑鼠左鍵點擊之座標與間隔，直到收到Ctrl+C(SIGINT)才將已錄得之步驟寫入fp並以process.exit結束行程(寫入成功離開碼0，失敗離開碼1)，故正常流程之回傳Promise永不resolve
+ * 啟動AutoHotkey錄製滑鼠左鍵點擊之座標與間隔，直到收到Ctrl+C(SIGINT)才終止錄製、等錄製行程之輸出收完(至多2秒，逾時照已收到者)並將已錄得之步驟寫入fp，以process.exit結束行程(寫入成功離開碼0，失敗離開碼1)，故正常流程之回傳Promise永不resolve
  *
- * fp須為可寫入之檔案路徑(非空字串且不含NUL，非根或磁碟機代號，非以路徑分隔字元結尾，最末段為單一檔名)且不得為既有之資料夾，無效即拒絕，先於取得執行檔、啟動錄製與錄製(否則錄完才失敗而錄製內容全失)；錄製行程無法啟動(執行檔不存在、無權限等)或於Ctrl+C之前即結束時，Promise以固定詞彙之錯誤reject(訊息不含原生錯誤之文字與路徑，錯誤碼、離開碼或訊號名稱附於括號內)，不寫檔
+ * fp須為可寫入之檔案路徑(非空字串且不含NUL，非根或磁碟機代號，非以路徑分隔字元結尾，各段皆為Windows可接受之名稱且不逾255字元，上層資料夾已存在或可建立)且不得為既有之資料夾或唯讀檔，無效即拒絕，先於取得執行檔、啟動錄製與錄製(否則錄完才失敗而錄製內容全失)；錄製行程無法啟動(執行檔不存在、無權限等)或於Ctrl+C之前即結束時，Promise以固定詞彙之錯誤reject(訊息不含原生錯誤之文字與路徑，錯誤碼、離開碼或訊號名稱附於括號內)，不寫檔
  *
  * @param {String} fp 輸入腳本檔之寫入路徑，可寫入之檔案路徑字串，必須參數，無效即拒絕
  * @returns {Promise} 回傳Promise，錄製中不resolve(Ctrl+C時行程即結束)；fp無效、錄製行程無法啟動或提前結束時reject
  */
 let recScp = async (fp) => {
 
-    //fp, 錄製結果之寫入目標: 先於取得執行檔與啟動錄製檢測(判定同fsWriteJson之入口: chkPath之file), 另既有之資料夾必於錄完後寫檔失敗
-    let msgFp = chkPath(fp, 'fp', { file: true })
-    if (msgFp) {
-        throw new Error(msgFp)
-    }
-    if (fsIsFolder(fp, { followLink: true })) { //跟進連結: 指向資料夾之連結亦非檔案路徑
-        throw new Error('invalid fp: must be a file path')
-    }
+    //fpOut, 錄製結果之寫入目標: 先於取得執行檔與啟動錄製檢測, 否則錄完才於寫檔失敗; 上層不存在者由fsWriteJson建立
+    let fpOut = getFpOut(fp, { createParent: true })
 
     //僅支援Windows: 先於下載與執行檢查
     if (process.platform !== 'win32') {
@@ -103,8 +99,13 @@ let recScp = async (fp) => {
         }
     })
 
-    child.stderr.on('data', (data) => {
-        console.error('AHK Error:', data.toString())
+    //錯誤輸出含錄製腳本之絕對路徑, 只以固定詞彙提示一次(dspec〈診斷輸出與遮罩〉D2); 仍須持續讀取, 否則管線滿時錄製行程會停住
+    let warned = false
+    child.stderr.on('data', () => {
+        if (!warned) {
+            warned = true
+            console.error('recScp: the recording process reported an error')
+        }
     })
 
     //強制等待, 正常須通過process.exit停止; 錄製行程無法啟動('error')或提前結束('exit')時reject: 無此二監聽則啟動失敗之'error'事件無人處理而使行程崩潰, 提前結束則無聲掛住
@@ -115,16 +116,25 @@ let recScp = async (fp) => {
 
         //onSigint, 監聽中止(Ctrl+C)事件
         let onSigint = async () => {
-            console.log('\nstopping recording...')
 
+            //等待輸出排空期間再按Ctrl+C者不重複處理
+            if (finished) {
+                return
+            }
             finished = true
 
-            //kill
-            child.kill()
+            console.log('\nstopping recording...')
+
+            //kill, 終止後等'close'(行程已結束且標準輸出皆已讀完)才寫檔: 終止前一刻之點擊可能仍在管線內; 逾上限則照已收到者寫出
+            await new Promise((resolve) => {
+                child.once('close', resolve)
+                setTimeout(resolve, CLOSE_MAX)
+                child.kill()
+            })
 
             //fsWriteJson, 寫檔失敗以非0離開
             try {
-                chkFsResult(fsWriteJson(fp, { steps }, { useFormat: true }), 'recScp: failed to write the script file')
+                chkFsResult(fsWriteJson(fpOut, { steps }, { useFormat: true }), 'recScp: failed to write the script file')
             }
             catch (err) {
                 console.error(err.code ? `${err.message} (${err.code})` : err.message)

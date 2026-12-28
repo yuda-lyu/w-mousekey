@@ -52,6 +52,32 @@ describe('keySyntax.xdotoolToAhk', function () {
         assert.strictEqual(ks.xdotoolToAhk('win+r'), '#r')
     })
 
+    it('修飾鍵單獨作為主鍵與Scroll_Lock: 轉為AutoHotkey之鍵名, 不分大小寫; 作為修飾鍵時照舊轉為符號', function () {
+        //spec: AutoHotkey之鍵名為LWin、RWin、LCtrl、RCtrl、LShift、RShift、LAlt、RAlt、ScrollLock, 無super、meta、win、control_l、scroll_lock等名稱
+        let want = [
+            ['super', '{LWin}', '#'],
+            ['super_l', '{LWin}', '#'],
+            ['super_r', '{RWin}', '#'],
+            ['meta', '{LWin}', '#'],
+            ['win', '{LWin}', '#'],
+            ['control_l', '{LCtrl}', '^'],
+            ['control_r', '{RCtrl}', '^'],
+            ['shift_l', '{LShift}', '+'],
+            ['shift_r', '{RShift}', '+'],
+            ['alt_l', '{LAlt}', '!'],
+            ['alt_r', '{RAlt}', '!'],
+        ]
+        for (let [k, v, sym] of want) {
+            assert.strictEqual(ks.xdotoolToAhk(k), v, k)
+            assert.strictEqual(ks.xdotoolToAhk(k.toUpperCase()), v, k)
+            assert.strictEqual(ks.xdotoolToAhk(`ctrl+${k}`), `^${v}`, k)
+            assert.strictEqual(ks.xdotoolToAhk(`${k}+l`), `${sym}l`, k)
+        }
+        assert.strictEqual(ks.xdotoolToAhk('Scroll_Lock'), '{ScrollLock}')
+        assert.strictEqual(ks.xdotoolToAhk('ScrollLock'), '{ScrollLock}')
+        assert.strictEqual(ks.xdotoolToAhk('ctrl+Scroll_Lock'), '^{ScrollLock}')
+    })
+
     it('Page_Up / Page_Down -> {PgUp} / {PgDn}', function () {
         assert.strictEqual(ks.xdotoolToAhk('Page_Up'), '{PgUp}')
         assert.strictEqual(ks.xdotoolToAhk('Page_Down'), '{PgDn}')
@@ -177,6 +203,14 @@ describe('keySyntax.xdotoolToAhk', function () {
         }
     })
 
+    it('單一字元主鍵於Send語法內另有意義者(^、!、#、{、}): 置於大括號內', function () {
+        //spec: AutoHotkey之Send語法以{!}、{#}、{^}、{{}、{}}表示該字元之按鍵; 不加大括號者被當成修飾鍵或語法, 得不到該鍵
+        for (let k of ['^', '!', '#', '{', '}']) {
+            assert.strictEqual(ks.xdotoolToAhk(k), `{${k}}`, k)
+            assert.strictEqual(ks.xdotoolToAhk(`ctrl+${k}`), `^{${k}}`, k)
+        }
+    })
+
     it('單一字元主鍵不受白名單影響(MK9: 白名單只管包進大括號之名稱), 標點照原樣輸出', function () {
         //spec: 單一字元主鍵直接輸出; 'ctrl+;'、'ctrl+/'等標點組合為正當輸入, 不得被拒絕
         for (let k of [';', ',', '.', '/', '[', ']', '-', '=', '\'', '`', '\\', '%', '0', 'z', 'Q']) {
@@ -203,6 +237,13 @@ describe('keySyntax.xdotoolToAhk', function () {
             }
             assert.ok(err instanceof Error, JSON.stringify(v))
             assert.ok(!err.message.includes(secret), '訊息不得含給定值')
+        }
+    })
+
+    it('錯誤之code固定為E_ARG: 五種無效輸入皆然', function () {
+        //spec: 供呼叫端以code辨識鍵名錯誤, 不必比對訊息(經mousekey.sendCombo者見unit-execBin)
+        for (let v of ['', '+', 'ctrl+', 'xyz+v', 'a b']) {
+            assert.throws(() => ks.xdotoolToAhk(v), { name: 'Error', code: 'E_ARG', message: /^xdotoolToAhk: / }, JSON.stringify(v))
         }
     })
 

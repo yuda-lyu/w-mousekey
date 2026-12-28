@@ -2,13 +2,14 @@ import getOptReader from 'wsemi/src/getOptReader.mjs'
 import delay from 'wsemi/src/delay.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
 import getNames from './getNames.mjs'
+import getCkPicOpt, { CKPIC_KEYS } from './getCkPicOpt.mjs'
 import ckPic from './ckPic.mjs'
 
 
 /**
  * 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束
  *
- * 每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，由ckPic檢測(給了而無效即拒絕，於第1輪之首次ckPic、任何截圖之前)；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出
+ * 每輪依序以ckPic辨識names內各圖，任一成功即結束並回傳true，皆失敗則等待timeDelay後進入下一輪，嘗試完numMax輪仍皆失敗才回傳false；其餘opt同ckPic(fdTar、fdTmp、x、y、width、height、threshold、modeCompare、withClick、withDrag、dx、dy等)，於入口檢測並取快照(給了而無效即拒絕，先於第1輪，不發onTrace事件)，其後呼叫端改動opt不影響本次呼叫；辨識所需之圖檔或資料夾不存在時ckPic拋錯；ckPic之錯誤皆原樣向外拋出
  *
  * names須為單一非空字串或非空陣列，且每個名稱皆為單一路徑段(同ckPic之name)，否則於入口即拒絕(先於任何輪次、截圖與寫檔，不空轉numMax輪)；檢測後使用其快照
  *
@@ -28,8 +29,8 @@ let waitPics = async(names, opt = {}) => {
     //names, 單一非空字串或非空陣列且每個名稱皆為單一路徑段, 取其快照: 無效即拒絕, 先於opt之讀取與任何輪次(否則非陣列之names會空轉numMax輪才回傳false)
     names = getNames(names)
 
-    //rd, 本層自用之鍵(numMax、timeDelay、onTrace)依序預讀, 其後才讀opt.debug與opt.funLog(dspec V11)
-    let rd = getOptReader('w-mousekey waitPics', opt, { keys: ['numMax', 'timeDelay', 'onTrace'] })
+    //rd, 本層自用之鍵(numMax、timeDelay)、ckPic之鍵與onTrace依序預讀, 其後才讀opt.debug與opt.funLog(dspec V11)
+    let rd = getOptReader('w-mousekey waitPics', opt, { keys: ['numMax', 'timeDelay', ...CKPIC_KEYS, 'onTrace'] })
 
     //numMax, 決定是否嘗試辨識與點擊之上限: 給了而無效即拒絕(不取預設), 先於任何輪次
     let numMax = rd.strictInt('numMax', 60, { min: 0 }, 'a non-negative integer')
@@ -39,6 +40,9 @@ let waitPics = async(names, opt = {}) => {
 
     //trace, 觀察回調(opt.onTrace), 未給時為null: 只收opt自有之onTrace且於業務鍵之後讀(dspec V4、V11), 不讓getTrace讀整個opt(會讀到繼承之鍵)
     let trace = getTrace({ onTrace: rd.read('onTrace') })
+
+    //optCk, ckPic之選項於入口檢測並取快照, 各輪皆用同一份: 輪詢期間呼叫端改動opt不得改變其後各輪之點擊、門檻、位置與資料夾
+    let optCk = getCkPicOpt(rd)
 
     for (let i = 1; i <= numMax; i++) {
         console.log(`waitPics names[${names}]...`, i)
@@ -55,7 +59,7 @@ let waitPics = async(names, opt = {}) => {
 
             //ckPic
             try {
-                bb = await ckPic(name, opt) //{ ...loc, threshold: 0.95 }
+                bb = await ckPic(name, optCk)
             }
             catch (err) {
                 if (trace) {

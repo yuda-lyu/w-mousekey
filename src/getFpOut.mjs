@@ -1,0 +1,97 @@
+import fs from 'fs'
+import path from 'path'
+import chkPath from 'wsemi/src/chkPath.mjs'
+import isFileName from 'wsemi/src/isFileName.mjs'
+import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
+
+
+//NAME_MAX, 路徑單一段之字元數上限(Windows為255個UTF-16碼元; 其他平台為255個位元組, 逾255個碼元者亦必超過)
+let NAME_MAX = 255
+
+//lstat, 路徑本身(不跟進連結)之狀態, 不存在或讀不到者為null
+let lstat = (p) => {
+    try {
+        return fs.lstatSync(p)
+    }
+    catch (err) {
+        return null
+    }
+}
+
+//輸出檔路徑(寫入目標)之檢測: 內部使用, 不對外匯出
+//
+//供截圖、比對圖與錄製腳本之寫檔者於任何副作用(截圖、錄製)之前呼叫(dspec V17), 否則做完才知道寫不進去: 截圖白做, 錄製內容全失
+//須為非空字串且不含NUL, 不以路徑分隔字元、'.'、'..'結尾, 每一段尾端非點或空白、不恰為Windows之保留裝置名、不逾255字元(Windows另不得含<>:"|?*與控制字元), 不為既有之資料夾, 既有之檔案須可寫
+//createParent為true者(以fsWriteJson寫入, 會自建上層且經連結寫入): 往上第一個既有項目須為資料夾; false者(以fsWriteBufferAtomic寫入): 上層須已存在且為資料夾, 且fp不為連結; 資料夾之判斷皆跟進連結
+//實際可寫入之名稱(如'nul.txt')不拒絕; 此處通過後仍可能寫入失敗(磁碟滿、其後被占用等), 由寫檔者回報
+//回傳絕對路徑(檢測之值即使用之值, 其後工作目錄改變亦不影響); 無效即拋錯, 訊息為固定詞彙且不含給定值(dspec K9、V19), 給msg者一律以之為訊息(沿用寫檔失敗之訊息); 對應於系統錯誤者附code
+let getFpOut = (fp, { createParent = false, msg = '' } = {}) => {
+
+    //fail, 以固定訊息拋錯
+    let fail = (text, code) => {
+        let err = new Error(msg || text)
+        if (code) {
+            err.code = code
+        }
+        throw err
+    }
+
+    //非空字串且不含NUL: 須先於轉為絕對路徑(空字串會成為工作目錄)
+    let bad = chkPath(fp, 'fp')
+    if (bad) {
+        fail(bad)
+    }
+
+    //最末段須為檔名: 轉為絕對路徑後即看不出結尾之分隔字元、'.'與'..'
+    let segs = (p) => p.split(path.sep === '\\' ? /[\\/]/ : '/')
+    if (['', '.', '..'].includes(segs(fp).pop())) {
+        fail('invalid fp: must be a file path')
+    }
+
+    //每一段之名稱
+    let fpAbs = path.resolve(fp)
+    bad = chkPath(fpAbs, 'fp', { winName: true })
+    if (bad) {
+        fail(bad)
+    }
+    let names = segs(fpAbs.slice(path.parse(fpAbs).root.length))
+    let isWin = process.platform === 'win32'
+    if (!names.every((name) => isWin ? isFileName(name) : name !== '')) { //<>:"|?*等字元於其他平台為有效之檔名; 根或磁碟機代號者只有一個空段, 亦於此拒絕
+        fail('invalid fp: must be a file path')
+    }
+    if (names.some((name) => name.length > NAME_MAX)) {
+        fail('invalid fp: file name too long')
+    }
+
+    //既有之資料夾(含指向資料夾之連結); 原子寫入以改名就位, 不經連結寫入
+    let st = lstat(fpAbs)
+    if (fsIsFolder(fpAbs, { followLink: true }) || (!createParent && st && !st.isFile())) {
+        fail('invalid fp: must be a file path', 'EISDIR')
+    }
+
+    //上層資料夾
+    let fd = path.dirname(fpAbs)
+    if (createParent) {
+        while (!lstat(fd) && path.dirname(fd) !== fd) {
+            fd = path.dirname(fd)
+        }
+    }
+    if (!fsIsFolder(fd, { followLink: true })) {
+        fail('invalid fp: must be under a folder', lstat(fd) ? 'ENOTDIR' : 'ENOENT')
+    }
+
+    //既有之檔案須可寫(只限Windows: 其他平台以改名取代唯讀之檔可成功)
+    if (isWin && st) {
+        try {
+            fs.accessSync(fpAbs, fs.constants.W_OK)
+        }
+        catch (err) {
+            fail('invalid fp: must be writable', err.code)
+        }
+    }
+
+    return fpAbs
+}
+
+
+export default getFpOut

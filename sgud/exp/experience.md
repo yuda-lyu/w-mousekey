@@ -1,6 +1,21 @@
 # 累積經驗
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
+2026-12-28 抽出:2026-11-25 以前各節移至 `experience_20261228.md`(外部執行檔之取得、瀏覽器改經 w-playwright、真實桌面與負載試驗、計時器相關測試、npm 包檢查;需要時以日期或關鍵字 Grep 該檔).
+
+## 2026-12-28 寫檔目標、外部程式、選項快照與影像比對(mk1764;規則 R16)
+
+- **外審列為[推測]者先實跑再定性**:「灰階等非三通道圖被當成 RGB」兩份外審皆列為高,實測 17 種圖型(灰階、灰階加透明、調色盤、16 位元、CMYK 等)於現用之 `sharp` 皆已解為三通道 8 位元,與明寫轉換逐位相同,現象不成立;「並行初始化後先呼叫者永不結束」則以冷啟動之子行程重現(5 次只完成 1 次).前者只加明寫轉換與長度核對,不寫成已修之缺陷.
+- **修前紅要看失敗原因,不只看紅**:影像案初版以緩衝區輸入,修前之程式只收路徑,因此全部轉紅,看似重現了缺陷.改以檔案輸入後,圖型各案於修前即為綠,只剩真正之缺陷為紅.測試之輸入形式須是修前也支援者,否則紅案證明不了什麼.
+- **以模組物件作為 Promise 之值會懸置**:`@techstark/opencv-js` 之模組物件自帶 `then`,`resolve(cv)` 或於 `async` 函數 `return cv` 會被再次展開;共用同一個 Promise 時須包一層(`{ cv }`).
+- **選項快照之測試須在執行中途改動 `opt`**:`waitPics` 於 `onTrace` 之 `wait` 事件內、`ckPics` 於截圖替身內改值、刪鍵、補上原本沒有之鍵,再逐項斷言第二輪(第二張)之區域、門檻、落點、資料夾;只在呼叫後立即改動者,驗不到「每輪重讀」.三種改動各要一案:只驗改值者,看不出「呼叫時沒有、其後才補上之鍵」是否被採用.
+- **60 秒以上之時限不必真的等**:以假時鐘推進到「上限減 1 毫秒」與「上限」兩點,各驗未結束與已結束(行程亦已結束);各動作之上限值另以記錄用之 `setTimeout` 取得.`ensureBins` 自己也設計時器(約 10 分鐘),只記啟動外部程式之後所設者.
+- **變異測試會走到真的執行檔**:把啟動參數或判斷式改壞後,測試可能越過替身而啟動 AutoHotkey 或截圖程式.本輪以 `NODE_OPTIONS=--import=<守門>` 使測試行程及其子行程只准起 `node`、`taskkill`,其餘拋錯並記錄;守門先以正例驗過會擋,再驗基準為全綠.第一次因守門一併擋下無頭瀏覽器,基準有 1 個紅案,即停下排除該檔後重跑.
+- **變異檢查開跑前先讀 `--dry` 之清單補案**:會起 `node` 子行程之測試檔用不了單一行程模式,走到這些檔之變異每項要跑整套(約 27 秒),整機忙時另須等待.本輪跑到 58 項(存活 10)時,對照清單已看得出其餘缺口之類型(邊長恰為界限、只有一邊不合、訊息之寬高、`createParent: false`、警告之標籤、等待上限).停下補案後,把相關測試檔排在前面並加 `--bail` 重跑,比跑完再補省時.
+- **逐項改回要逐個機制改**:OpenCV 並行初始化之修正含兩個機制(各呼叫共用同一次等待、改掛回呼時串接先前者).只拿掉共用等待時,串接仍使並行者全部完成,冷啟動案照樣全綠.兩個機制各須有自己觀察得到之斷言;該案因此另驗「`onRuntimeInitialized` 只被改掛一次」.
+- **自訂變異(`--custom`)也要給 `--test-files`**:各項雖已指定自己之測試檔,工具之基準仍以整套 `npm test` 執行,會走到 `unit-screen` 與 `api-ensureBins`;以各項所用測試檔之聯集指定即可.
+- **守門放行清單依測試檔而定**:時限案須以 `taskkill` 結束替身行程,`unit-compare` 須起自帶之無頭瀏覽器;一併擋下者會得到與程式無關之紅案.先看守門印出之紀錄,再判斷是不是程式之問題.
+- **`mouseDrag` 不拋錯不代表有拖曳**:原案只驗不拋錯.改以頁面收到之 `mousedown`、`mousemove`、`mouseup` 之次序與座標斷言,並於替身桌面植入「移動不到終點」「起訖對調」「不送出」三種缺陷確認皆轉紅.腳本各列另以記錄替身驗(不需桌面).
 
 ## 2026-12-15 改用 wsemi 既有函數與低缺陷修正(mk1221;規則 R14)
 
@@ -87,105 +102,3 @@
 - **掃描型鎖定會抓到自己**:`unit-pwInstall` 新案用字面 `launchHeadlessBrowser(` 搜尋時,被 `unit-pwOnly` R07-4 算成呼叫點而紅;改用不含該字面之正則.
 - **替身桌面同時是「啟用路徑」之接線證明**:`fakeDesktop.mjs` 原以 `next({ ...opts, headless: true })` 起**安裝版** Chrome 之無頭(master 守則亦禁),改 `channel: undefined` 走 headless shell 並於替身就位後自設開關;4 檔實機案 12 passing＋替身段 3 passing,啟動 4 次 headless shell.另設開關而不用替身桌面、以攔截器包住跑 `unit-mousekey`,見到 `spawn` 安裝版 `chrome.exe`(無 `--headless`)被擋,即開關確實打開有頭路徑.
 - **變異在鏡像根做**:`tmp/` 下之鏡像(src、test、toolg、package.json…)解析仍用本套件 `node_modules`,13 項變異全程套攔截器,變異出的啟動也不會成真.
-
-## 2026-11-25 受管瀏覽器改於 before 集中取得、失敗不靜默略過(tmk632,排程第 632 項;規則 R08)
-
-- **舊寫法之真相**:R07-6 之取得在 `it` 內(不是 `before`),受 describe 層與 `npm test` 之 `--timeout 180000` 約束;取得失敗即 `this.skip()`,乾淨環境(離線或下載被擋)之 R07-6 靜默不跑(實測:下載主機不通+空夾,舊版 `1 passing, 1 pending`、離開碼 0).
-- **自然環境不重現修前紅**:本機網路快(空夾取得 headless shell＋ffmpeg＋winldd 約 13 秒),舊寫法照綠.以**限速鏡像**重現:把 `PLAYWRIGHT_DOWNLOAD_HOST` 與 `PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST` 皆指向本機鏡像(鏡像把請求轉到 Playwright CDN 並以固定頻寬回送;只限頻寬、不吃 CPU;一次性工具,不入版控),500 KB/s 下舊 R07-6 於 180 秒 `Timeout of 180000ms exceeded`(當時 zip 僅下載 80.7 MB/129.8 MB);須給 mocha `--exit`,否則逾時後懸置之安裝使行程不退出(`--exit` 結束時安裝連線一併關閉).修後同條件 297.3 秒取得完成、2 passing;鏡像紀錄 zip 129,830,431 B(288.9 秒)、ffmpeg、winldd 各恰 1 筆 `complete`.
-- **沙箱實況**:Windows 沙箱(`sbx-run`)只唯讀掛載 Node、Chrome、Git 並掛載工作快照與輸出夾,**未掛 `%LOCALAPPDATA%\ms-playwright`**;沙箱有對外網路,故每次沙箱全套之 R07-6 皆於 `before` 真下載一次(實測 22.1~25.5 秒,`[pw-browser]` 行「安裝程序 1 次, 下載動作 3 次」),不是離線略過;沙箱無對外網路時 `before` 會紅(不略過),須明設 `W_BIN_OFFLINE=1`(`sbx-run --cmd` 可加環境變數前綴)才略過.沙箱全套 121 passing 約 4 分半.
-- **`PLAYWRIGHT_BROWSERS_PATH` 於 w-playwright 載入時固定**(執行期改動不生效):驗收與 PI-8/PI-8b/PI-9 一律以獨立子行程(`test/tools/pwInstallChild.mjs`)給環境;子行程須不繼承 `W_BIN_OFFLINE`、`PLAYWRIGHT_*` 與代理.模擬未安裝只指向 `./tmp/` 空夾,不碰 `%LOCALAPPDATA%\ms-playwright`.
-- **模擬取得失敗**:下載主機指向本機未監聽之埠(`http://127.0.0.1:1`):Playwright 重試數次(輸出中 `ECONNREFUSED` 重複),約 1.5 秒內失敗,不連外網;chromium 家族另認 `PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST`(優先),ffmpeg、winldd 只認 `PLAYWRIGHT_DOWNLOAD_HOST`,兩個都要設.
-- **離線旗標須於載入時讀**:`setBinEnv`(桌面測試之 `before`)會於測試行程內設 `W_BIN_OFFLINE=1` 並於 `after` 還原;若呼叫時才讀,同行程之取得失敗可能被它靜默略過.mocha 先載入全部測試檔再執行,故模組頂層讀取時尚未被任何測試改動.
-- **mocha 語意**:`before` 內 `this.skip()` 使該 `describe` 之測試全為 pending(父層之 R07-5 不受影響,故 R07-6 獨立為子 `describe`);`this.timeout()` 須在 `await` 之前設;hook 之 `Timeout of N ms` 不分擔取得.
-- **鑑別力教訓**(複審指出):①真路徑案(不用替身)只驗「失敗了」不夠,須驗真實安裝輸出進入訊息(`ECONNREFUSED`),否則預設接線丟掉 `timeout/onTrace/funLog` 仍全綠——另以 `wpw.ensureChromium` 之替身驗預設接線之引數(PI-1b);②去色碼之斷言須讓色碼落在輸出末段內,否則被長度上限擠出而成空斷言;③結構檢查之去註解須保留網址(`https://`),且不應只認 `wpw.ensureChromium(`(別名、解構、方括號取用皆須命中);④`OFFLINE_AT_LOAD` 之變異(任何非空值皆離線)靠 `W_BIN_OFFLINE=0/false` 之真路徑案擊殺.
-- **公開庫衛生**:測試檔頭之跑法註解不得寫主控工具之本機路徑(複審抓到一處,已改為 `npx mocha …`);`sgud/feedback` 之依據欄亦同.
-- **發布包配置**:`npm pack` 之發布包無 `.gitignore`、無 `.git`,且 `bin/` 之執行檔依 R01 不入包——`unit-binManifest`(git、`.gitignore`)與 `unit-npmPack`(`.gitignore`)必敗,桌面測試之 `setBinEnv` 需 `bin/` 實檔作鏡像來源;故發布包配置之驗證另把 `bin/` 實檔複製進解開之目錄、排除該二檔(該二檔於一般配置全套驗).Git Bash 下 `robocopy` 須 `MSYS_NO_PATHCONV=1` 並用反斜線路徑.
-
-## 2026-11-18 離線缺檔訊息改結構欄位(eb1)
-
-- wsemi 1.9.64 起 `E_OFFLINE_MISSING` 訊息不帶值(V20),原斷言訊息含 sha256、大小、快取與鏡像路徑之案改驗 `err.missing[0]`(`name`、`sha256`、`size`、`cachePath`、`mirrorPath`、`url`、`bundle`),訊息只斷言含檔名且不含 sha256 與路徑;`mirrorPath` 於未設鏡像時為 `null`,故鏡像位置另以設了鏡像之案驗.本套件 `src/` 無錯誤包裝(錯誤物件原樣向上傳),無須改碼.
-
-## 2026-11-13 瀏覽器改經 w-playwright(pm-mk,排程第 442 項)
-
-- **為何**:Chromium 系瀏覽器(真 Chrome 153 起)每啟動一個新根行程即以錯誤密碼替目前使用者呼叫一次 `LogonUser`,10 分鐘內 10 次鎖帳號;`w-playwright` 於每次啟動合併出恰一串 `--disable-features`(含 `AutofillAiWalletPrivatePasses`).規則見規則帳本 R07.
-- **安全紀律**:修前之真瀏覽器測試不得跑(舊 helper 直接 `chromium.launch` 無守門);修前紅只用**不啟動瀏覽器**之測試(`unit-pwOnly` 只掃檔案文字,拷貝到 `git archive HEAD` 解出之舊樹實跑即 4 failing);接線測試之變異一律只改 helper 之**副本**(`tmp/pm-mk/mut/`)且變異後之行為只經替身或 headless shell,不會落到真 Chrome(例:變異「繞過 w-playwright」讓 R07-5 之替身落空、`seen.length` 為 0 而紅,不會真啟動)——若變異會讓 `launchBrowser` 真去啟動真 Chrome(如改匯入 `playwright-core` 直接 `launch`),**不得跑**.
-- **`setBrowserTypeForTest` 之 `next(o)` 對已合併之選項再合併**:結果之 `--disable-features` 集合與第一次相同,只是項目排序改為「守門在前、其餘依字母序」(`getChromiumLaunchOptions(getChromiumLaunchOptions(x))` 之 `args` 不逐字相等、`ignoreDefaultArgs` 相等);斷言以集合比對,不要比對字串.`fakeDesktop.mjs` 之 `next({ ...opts, headless: true })` 因此安全(命令列仍恰一串).
-- **盤點正則不能被測試自身命中**:R-PW-ONLY 之 `rg` 盤點指令會命中測試檔內「正例字串」(如以字串寫 `from` 加引號再接 playwright);`unit-pwOnly` 之防空集合案以變數組字(`'play' + 'wright'`)產生正反例,原始碼不含可命中之字面,並排除自身檔.
-- **同檔共用**:`unit-compare` 原自行 `chromium.launch`,改經 `launchBrowser()`(唯一啟動點);R07-4 以掃描鎖定「呼叫 `launchBrowser` 之測試檔=5、各至多 1 次」,新增會啟動瀏覽器之測試時須同步該全集.
-- **替身桌面實跑**:`NODE_OPTIONS=--import=file:///…/test/tools/fakeDesktop.mjs`(路徑之中文須百分比編碼),4 個桌面測試檔 12 passing(約 5 秒),啟動 4 次無頭真 Chrome(經 w-playwright 之登入守門),`badpw` 前後 0→0.fakeDesktop 與 helper 取同一個 `w-playwright` 模組(皆解析自本套件 `node_modules`);FD_TREE 副本若在別處且自帶 `node_modules`,替身作用不到副本(兩份模組),須放本套件根之下.
-
-## 2026-11-02 npm包檢查測試依新規格改寫(pk-mousekey)
-
-- **舊規定(「開發用檔/sgud/docs/test/toolg不得入包」、整包大小上限)已作廢**:規格改為 dspec〈自有套件之npm發布範圍〉原則1(npm包=git版控內容,皆隨包)與原則2〈套件測試之npm包檢查〉①「不得入包」只列外部執行檔/壓縮檔、`bin/`除清單外之檔、`CLAUDE*.md`、`tmp/`、`test/_tmp/`、`.env`;②大小只計執行期`src/`+`dist/`+`bin/`.日後新增打包斷言先對照此規格,**不得斷言`sgud/`,`docs/`,`test/`,`toolg/`,`script.txt`,開發設定檔「不在」**.
-- **`.npmignore`首段須與`.gitignore`逐行一致(含順序)**:原先`/bin-cache/`只在第二段,首段少一行;`unit-npmPack`新增「首段抄錄」案以去註解/空行後之列比對.`.gitignore`改動時兩檔同步.
-- **夾具案(把`.npmignore`套在自建夾具)的期望清單要改成「保留」多於「排除」**:排除只剩外部執行檔類與`.gitignore`所列;期望值用 `kept` 清單 `deepStrictEqual`,日後`.npmignore`誤加`sgud`/`test/tools`等會立刻紅.
-- **口徑對照案**:變異「`docs/`放2MB檔」大小案仍綠,證明大小只計`src/+dist/+bin/`;變異作法為暫放假檔/暫改`.npmignore`後跑mocha(`--reporter json --reporter-option output=<檔>`收失敗案名),`finally`還原並以sha256回驗.
-
-## 2026-10-30 負載執行器改用wsemi統一版(a-mousekey,第184項)
-
-- **來源與環境變數**:`test/tools/loadTrial.mjs`、`loadPreload.mjs` 自 `node_modules/wsemi/test/tools/`(wsemi 1.9.33 隨包發布 `test/tools/`)以 `cp` **同時**複製,`cmp`/sha256 驗位元組全等,不改一個字.環境變數 `MKEY_LT_*` → `WSEMI_LT_PROBE/LAG/DIAG`(取代下列 10-29 節「改 `MKEY_LT_LAG/PROBE`」之作法);原本本套件自加的「報告寫出後逾 30 秒未退出」即統一版的 `--hang-sec`(預設 30,別名 `--exit-grace`),失敗鍵改為 `(mocha did not exit)`;`--guard` 為統一版內建,離開碼 3 照舊(下列 10-30 節的 `fgcheck` 作法不變).新增 `--run-max`(預設 900 秒,舊版無上限;逾 15 分之單次須給 `--run-max 0`)與 `--diag`.
-- **本套件測試與 `src/` 原無任何依 `MKEY_LT_*` 或失敗鍵字串解析之處**(盤點見規則帳本 R06 之 git grep),故無須改既有測試;新增 `unit-loadTrial` 以真實 loadTrial 起真實 mocha 子行程(夾具 `test/_tmp/loadTrial/`)驗上述契約,8 案約 4 秒,不需桌面.
-- **測負載執行器的陷阱**:①`summary.runs[].lag.procs` 只計 `count>0` 的 probe;夾具(結束於 0.3 秒內)實測 `procs` 為 0(原因推測為事件迴圈延遲取樣數為 0,未另行驗證),預載模組是否載入要看 `probeK/probe-<pid>.json` 檔存在(結束時一定寫);②測完不退出的夾具用 `setInterval(()=>{},1000)`(未 unref)即可,mocha 11 預設不強制結束;`--exit-grace 2` 約 2.7 秒內判定;③測試內再起 loadTrial 時,子行程環境須清掉 `NODE_OPTIONS` 與 `WSEMI_LT_*`,否則外層若亦在負載試驗下,內層會疊加兩個預載與外層的 lag.
-- **變異驗證作法**(不動 repo 檔):在 `tmp/a-mousekey/mut/<id>/` 放 `test/unit-loadTrial.test.mjs`、`test/tools/{binEnv,loadTrial,loadPreload}.mjs` 副本與**真實複製**(非 junction)之假 `node_modules/wsemi/test/tools/` 兩檔,對副本套一處變異,`findMocha` 沿父目錄解析到本套件 `node_modules/mocha`.8 項(含無變異對照)結果:失敗鍵退回舊名、前綴退回 `MKEY_LT_`、去掉 `--exit-grace` 別名、guard 離開碼 3→1、`runMax` 預設 900→0、壓力行程不終止,皆使對應案轉紅;只改位元組(加註解)僅 R06-1 轉紅.
-
-## 2026-10-30 真實桌面負載試驗/變異/全套(tm-mousekey2)
-
-- **條件更正(主控 10-30 查證)**:「使用者未操作」須為**測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)**.10-29 21:04 之 9/12 落空與 10-30 07:26 之 1/10 落空,皆為使用者正在操作 VS Code 之時;不必縮小 VS Code.已寫入規則帳本〈需真實桌面之測試之前置〉.診斷時看 `waitTargetOnScreen` 之最後相似度:≈0.5~0.7 且 `assertDesktopVisible` 通過 → 遮蔽/未繪製;全黑 → 工作階段不繪製.
-- **舊快照盲目鍵入之防護**:`loadTrial.mjs --guard <腳本>` 每輪前跑前景確認(`fgcheck`:開有頭 Chrome → `waitPageReady` → `waitTargetOnScreen` 見到目標圖**之後**才實體點擊並確認 mousedown 與 `#result`,見到之前不送任何輸入;最多 3 次嘗試因滿載時第一次可能逾 15 s 看門狗;失敗離開碼 2,`loadTrial` 轉離開碼 3 並停止其後各輪);變異批次(`mutate.mjs`)每次舊測試前亦跑.本輪共 37 次前景確認(含起始 2 次、舊版煙霧與三組各輪、變異 9 次、對照組 10 次)全過.
-- **時序變異「送達延後」在真實桌面須限制送出時機**:變異 `mkT` 讓 `mousekey` 先返回、1.5 s 後才啟動 AHK;若遲到之輸入落在案例或瀏覽器結束之後會打到別的視窗.用 mocha root hooks(`--require x.cjs` 匯出 `mochaHooks.beforeEach/afterEach` 設/清 `globalThis.__mkLateOk`),變異程式碼只在旗標為真時送出,案例外丟棄.舊測試 9/12 轉紅、新測試 0/12.
-- **舊版 8 壓力行程失敗要分開歸因**:①`after` hook 之 `browser.close()` 逾 30 s(mousekey、runScp 檔 `this.timeout(30000)`),與同步方式無關;②連鎖:hook 逾時後遲到之 `restoreBin()` 把 `process.env.W_BIN_*` 改回前一檔之舊值並刪 `_tmp/<tag>`,下一檔 `ensureBins` 找不到截圖 exe(`fsEnsureBins offline … _tmp/mousekey/cache`;機制為推論);③真正的固定延時失敗:僅在「舊版+只加 hook 逾時修補」之對照 10 次中見 1 次(整個 `unit-mousekey` 7 案+`runScp` 落空,該檔 `mouseClick` 案桌面截圖相似度 0.5289 見不到目標圖),原因是固定 500 ms 後頁面尚未繪於桌面還是前景被他物短暫遮蔽,**日誌無法區分**.新測試對前者以 15 s 看門狗等待,對後者明確失敗而不盲鍵.要量「固定延時是否不穩」不能只看舊版總失敗次數,須加 hook 逾時修補之對照組,否則會把 hook 看門狗之改善誤算成事件同步之功.
-- 阻塞負載 `--lag L:P` 須 **P > L**:P ≤ L 時計時器恆已逾期,事件迴圈近乎連續阻塞(本輪誤用 `1500:500`,一輪 290 s、1 案 mocha 30 s 逾時,屬退化負載,已棄用).執行僅 1.5~2 秒之測試(onTrace 兩檔),規格之 `1500:3000` 實際不落入(量測最大延遲僅 68~73 ms,首次阻塞要等 3 s),須另加較密之週期(`300:500`、`700:1000`、8 壓力行程+`300:500`,實測最大延遲 316~725 ms)才有負載意義.
-- **排鎖**:本輪 06:55 起獨占鎖即時取得(無人排隊);合併為單次 `--lock-exclusive` 內以 bash 腳本依序跑(前景確認→新煙霧→舊煙霧→舊三組→新三組→onTrace 三組→變異→`quiet-run npm test`〔不帶鎖旗標,已持鎖〕),約 28 分鐘跑完.單次內若需再補跑,另排一次短的獨占請求.
-- 真實桌面實測量:無負載煙霧新 11.7 s/舊 21.0 s;單案耗時:移除固定延時後 `sendChar`、`mouseScroll`、`sendCombo` 約縮短 83~85%,案耗時加總縮短 58~65%(各負載組);`ckPic(withClick=false)` 案本身未改,其耗時隨阻塞落點變動,不是同步方式造成.
-
-## 2026-10-29 計時器相關測試改事件同步(tm-mousekey)
-
-- **遠端桌面條件變更(主控實測,取代下節「縮小即全黑」之限制)**:使用者端已設登錄 `RemoteDesktop_SuppressWhenMinimized=2`,視窗縮小時桌面仍繪製,4 個桌面測試檔縮小狀態下 12 passing.新條件:工作階段未鎖定、未中斷連線,使用者未在操作該畫面;縮小可.此登錄屬使用者端各機設定,換機須另設;`assertDesktopVisible()` 失敗時先查鎖定/中斷/登錄,不要反覆重試.
-- **10-29 21:04 舊版快照煙霧測試仍 9 案落空,但桌面非全黑**(`assertDesktopVisible` 通過):`mouseClick` 案桌面截圖比對相似度 0.52、`ckPic` 原圖比對 0.70(目標圖應 ≈1.0).另取一張桌面截圖(唯讀,看完即刪)見桌面正常繪製、前景為最大化之 VS Code(主控 session),測試 Chrome 不在其中——假設:有頭 Chrome 因前景鎖被最大化視窗遮在後面,輸入因而落到別處.診斷順序:先看 `waitTargetOnScreen` 之錯誤訊息(最後相似度)與桌面截圖內容,再查登錄/鎖定;**需真實桌面之測試開始前 200 秒起至結束,勿操作遠端桌面**(前景鎖;VS Code 開著無妨).
-- 替身桌面(`tmp/tm-mousekey/fakedesk/preload.mjs`,不入 repo):無頭 Chrome 之 `screenX/screenY=(10,10)`、`outer=inner=800×400`、`document.hasFocus()=true`;以 `sc.init({screenshot})`(把頁面截圖貼在 1000×600 灰底之 (10,10))與 `mk.init({moukey})`(Playwright 滑鼠鍵盤,座標減視窗偏移)取代 OS 層,舊/新測試檔不改一行即可實跑(`NODE_OPTIONS=--import=<preload>`,檔名須含 mocha 才啟用).用於驗證輔助函式邏輯、變異(輸入層注入缺陷)與「非缺陷之時序變異」(`FD_LATE_MS` 使輸入延後送達);Playwright 輸入是同步的,故純負載下舊測試亦不失敗,舊測試之脆弱處只在延後送達時現形.
-- 桌面測試之固定等待分兩種,各有可觀察之替代:①動作後等結果(輸入框值、`#result`/`#wheelInfo` 文字、ctrl+a 之選取範圍)——`page.waitForFunction` 等條件,`polling` 用固定週期(50ms,取樣頻率)而非 rAF(視窗被遮擋時 rAF 暫停);②載入 settle——等 `load`、`visibilityState==='visible'`、圖片 `complete&&naturalWidth>0`、兩個 rAF,再**輪詢桌面截圖直到辨識到目標圖**(須在 reload 之後做,否則舊畫面仍見到目標會誤判就緒).
-- 實體點擊(AHK)確保 OS 焦點在瀏覽器:改以頁面內事件紀錄器(`addInitScript` 注入 `window.__mkEv`,捕獲階段記 mousedown/click/dblclick/contextmenu/wheel/keydown/input)確認 mousedown 已送達,再等 `document.hasFocus()`;`dblclick` 先經兩次 click 使 `#result` 暫為 CLICKED,故須等**最終**文字 DBLCLICKED,不可等「非空」.
-- 輸入框值之等待只用「等於 expected」(正向),不用「input 事件數」或「是否仍為 expected 之前綴」:全選取代時既有值 `hello` 非 `xx` 之前綴,前綴法會在尚未輸入時就誤判;事件數法假設每字元恰一個 input 事件.送錯/漏字元時於看門狗上限(15s)報出當下值.
-- mocha 同一行程內 `mk.init({moukey})`/`sc.init({screenshot})` 設定後無法還原(`_initialized` 只增不減),會污染後續真實 AHK 測試;單元測試改以 property 替換(`mk.mouseClick`、`sc.screenSave`)並於 `after` 還原,`ckPic`/`waitPics`/`runScp` 皆以 `mk.`/`sc.` 屬性呼叫故有效.影像比對(opencv)走真實實作,以 sharp 合成「灰底+目標圖」與「灰底+另一圖」兩張假螢幕.
-- 假時鐘(`node:test` 之 `mock.timers`,`apis:['setTimeout']`)用於 `timeDelay`/腳本 `delay`:`wait` 事件於 `trace()` 同步呼叫後才排入 `delay` 計時器,測試等到事件後須 `setImmediate` 讓出一次再 `tick`;opencv 須在假時鐘前已載入(先跑過一次辨識);防懸置看門狗用模組載入時保存之真實 `setTimeout`.`wsemi delay` 呼叫全域 `setTimeout`,`pmSeries` 無計時器.
-- (2026-10-30 已被統一版取代:不再自改,環境變數為 `WSEMI_LT_*`,見最上節)負載試驗器 `test/tools/loadTrial.mjs` 複製自 wsemi 並加「json 報告寫出後逾 30 秒仍未退出即殺行程樹並計失敗」;環境變數改 `MKEY_LT_LAG/PROBE`(避免與 wsemi 同名而互相干擾).`--cwd` 指向 `git archive` 解出之舊版快照,mocha 取自本套件 `node_modules`,快照在 `./tmp` 下故 `node_modules` 沿父目錄解析,**不需 junction**.
-- 排鎖實況(10-29):共用鎖 `--lock` 等 6 分~23 分;獨占 `--lock-exclusive` 自 21:36 排隊至 23:40 才取得(2 小時 4 分),因兩槽被他套件之長時間 `npm test`(w-web-perm 自 21:08 持槽 2 小時 22 分)占住且佇列前有共用請求;4 小時預算大半耗在排鎖.**教訓**:需獨占之工作(負載試驗、全套)盡早排隊,並把所有需獨占者合併為單次取鎖(單一 bash 腳本內依序執行),取消重複之獨占請求(自己排隊之請求可自行終止,殘留號碼牌由後續等鎖者順手清除);排鎖期間只做不需測試之工作.
-- 替身桌面下舊測試於 8 壓力行程之純 CPU 負載:單次 `mousekey` 之 `after all` hook(`browser.close()`)逾 30s 逾時(`this.timeout(30000)` 適用 hook),為負載下關瀏覽器過慢,與同步方式無關(新測試之 `after` 與逾時相同,同樣有此風險);若真實桌面重現,應調高 hook 逾時或在 `after` 內以事件(`browser.on('disconnected')`)等關閉,而非只加大 timeout.
-- 排鎖:`--lock-exclusive` 須等所有槽空出,他套件持有之長時間 `--lock`(如開發伺服器 `runsrv.mjs`)會使獨占請求排在佇列首位而卡住其後所有人,實測 10-29 排隊逾 10 分鐘;排隊期間只做不需測試之工作(寫碼、文件、`node --check`、eslint).
-
-## 2026-10-29 縮小遠端桌面視窗即桌面全黑、輸入落空(主控實驗;已被上節之登錄設定改變條件)
-
-- 使用者縮小遠端桌面視窗後,主控執行 4 個需真實桌面之測試檔:3 passing、9 failing——輸入、單字元、點擊、雙擊、右鍵、滾輪、全選取代、腳本點圖、辨識並點擊皆得空字串;測試前後之桌面截圖皆為 1920×1080 全黑(PNG 約 10 KB).Chrome、AutoHotkey 皆正常啟動、不報錯.
-- 與 10-26、10-27 兩次全套之 9 failing 完全相同(同 9 案同訊息);10-27 13:07 全綠者當時視窗顯示.故先前「疑時序」之推論不成立,根因為工作階段不繪製.
-- 對照:使用者還原遠端視窗後全套 72 passing、0 failing(當時另有 4 個負載試驗行程並行);使用者另指出當時遠端視窗於雙螢幕只**部分顯示**、焦點在本機另一瀏覽器——故條件是「未縮小、未鎖定(工作階段仍繪製、可互動)」,不需最上層或焦點.
-- 處置:`assertDesktopVisible()` 前置檢查(以明確訊息失敗);規則帳本〈需真實桌面之測試之前置〉.不在 Playwright 頁面內之操作(桌面截圖、SendInput)都受影響;只靠 Chrome 自身繪製者(如「辨識目標圖(withClick=false)」「等待並找到目標圖」)不受影響.
-
-## 2026-10-29 外部執行檔改依制式規格、共用wsemi `fsEnsureBins`(bin-mousekey)
-
-- 規格與範本:主控跨套件規格 dspec〈外部執行檔之存放下載校驗與離線〉;範本取自`wsemi-run04-修正報告.md`§8與已完成之w-html2docx(`test/api-ensureBins.test.mjs`).本套件為A類:原有自寫釘選清單與下載,**整套刪除**(`src/binEnsure.mjs`,`src/binManifest.mjs`,`src/getAhk.mjs`,`src/getScreenCapture.mjs`及其測試),不留相容層(原則14).
-- 同一功能需多個檔(exe+腳本)而各檔落在不同內容定址夾(`<快取>/<sha256>/<name>`):AutoHotkey腳本改以**絕對路徑**傳入即可,無`#Include`之相對依賴;快取路徑含中文實測可行.
-- 攔截子行程啟動的方法:wsemi `execProcess`以`cp.execFile(...)`於呼叫時查找(`import cp from 'child_process'`之預設匯出物件),直接替換`cp.execFile`即可;`recScp`與wsemi `fsEnsureBins`以**具名匯入**`spawn`,替換`cp.spawn`後須呼叫`module.syncBuiltinESMExports()`,還原後再呼叫一次.替身讓被啟動者改為`node test/tools/stubExe.mjs`,不動桌面.`recScp`永不結束(`await new Promise(()=>{})`),測試不等待,啟動後須移除它登記之`SIGINT`處理(比對呼叫前後`process.listeners('SIGINT')`).
-- 副本內要唯讀使用git(`git ls-files`,`git cat-file blob <commit>:<path>`):副本根放一個內容為`gitdir: <repo>/.git`之`.git`檔即可(HEAD副本、變異副本皆如此);其中**不得執行寫入類git指令**.
-- Windows下GNU tar把`C:`當遠端主機:`git archive -o x.tar`後解壓改用相對路徑呼叫`tar -xf <相對> -C <相對>`.
-- 其他套件之測試同機並行,常用埠(如8941)可能處於TIME_WAIT/占用:本套件測試埠用8944,開測前`netstat -ano`看一眼.
-- `unit-ckPic`,`unit-waitPics`之`after`會`fs.rmSync(test/_tmp)`整夾:本機鏡像之`setBinEnv`的`restore()`對不存在之夾須容忍(`rmSync force`,`rmdirSync`包try).
-- `quiet-run --lock`等鎖曾達約2分40秒:多段驗證(新測試,修前紅,變異)寫成一支腳本於同一次鎖內依序跑.
-- 變異驗證之等價變異:`.npmignore`的`/test/_tmp/`在pack層無效果(`/test/`已整夾排除),只能以「規則存在」之斷言抓;`*.exe`兜底與`/bin/*`重疊,誘餌要用`.dll`,`.zip`,`.bin`等非兜底副檔名才能讓缺`/bin/*`確定性變紅.
-- 打包驗證(UMD):用`w-package-tools/src/rollupFiles.mjs`以`toolg/gDistRollup.mjs`之設定(只改fdSrc/fdTar)建到`tmp/.../pkg/dist`,並把`bin/manifest.json`複製到`tmp/.../pkg/bin/`當假套件根,`require`後呼叫`ensureBins`,路徑落在`pkg/bin-cache/`即證明`import.meta.url`被換成`pathToFileURL(__filename)`後套件根判定可用(`url`,`stream`,`stream/promises`須列external/globals).
-- `bin/manifest.json`之`commit`須含`bin/`實檔且已推GitHub:本輪由主控先提交(`949e2af…`),agent只用`genBinManifest --commit`產生清單並以`git cat-file blob`比對提交內位元組.
-- 既有`test/tools/helper.mjs:checkScreen`會把截圖失敗一律當無桌面略過(既有缺陷,範圍外):新增之截圖exe取得步驟放在其`try`外,鏡像或清單有誤時直接拋錯,不被吞掉.
-
-## 2026-10-26 執行檔改為首次使用時下載(mousekey-run01)(自寫下載已於2026-10-29刪除;下列與`binEnsure`並行保護,測試猴補丁,外審缺陷類別有關者僅供參考,git blob雜湊,`.npmignore`錨定,npm 12 pack格式,AHK行為,eslint規則仍有效)
-
-- **雜湊要用GitHub raw實際回傳之位元組(=git blob,LF)**.本機`core.autocrlf=true`,工作區`.ahk`是CRLF(`zclick.ahk`工作區210位元組,blob與GitHub為203),直接`sha256sum _autoHotkey/zclick.ahk`會得到錯的雜湊.取值用`git cat-file blob HEAD:<路徑> | sha256sum`,並用HTTP實取互相對照.測試比對工作區檔案時`.ahk`先以`\r\n`→`\n`正規化.
-- **`.npmignore`的樣式要以`/`錨定套件根**:`g*.mjs`會把`src/getAhk.mjs`,`src/getSettings.mjs`也排掉.副檔名樣式(`*.exe`等)故意不錨定,作為日後任何位置新增此類檔的兜底;因此單測「漏排資料夾」要另斷言資料夾前綴,否則被副檔名樣式遮住(`license.txt`,`說明.txt`,`.ico`等非禁止副檔名之檔才會暴露)。
-- **npm 12的`npm pack --json`輸出是物件`{"w-mousekey":{files:[...]}}`**,不是陣列;用`Object.values(j)[0]`.測試中用單一字串指令加`shell:true`呼叫`npm`,傳參數陣列加`shell:true`會有DEP0190警告.
-- **AutoHotkey v2的`/ErrorStdOut`把錯誤寫到stderr,語法錯誤結束碼為2**,正常`ExitApp`為0.AutoHotkey是GUI子系統exe,但以`spawnSync`接管道可正常取得stderr.
-- **完整走過AHK路徑又無副作用**:`mousekey.sendString('')`→`zsend.ahk`→`SendText('')`.其他動作(click,drag,scroll,sendCombo)都會動到使用者桌面,實證時不要用.
-- **測試並行保護的作法**:同行程用`import('../src/binEnsure.mjs?inst=1')`的查詢字串取得獨立模組實例(各有各的單飛表,同pid),只能靠暫存檔名帶亂數區分;跨行程用子行程+`fs.renameSync`猴補丁卡在「暫存檔已寫入並驗證、尚未更名」,以`signalDir/go`檔放行,可決定性重現「一個行程下載到錯誤內容並刪暫存檔,另一個行程已驗證完待更名」之交錯.兩者都是直接改`fs`預設匯出物件的屬性(模組內以`fs.xxx`呼叫,故有效),測完必須還原.
-- **更名容錯會遮住「暫存檔名固定」的變異**(多個行程用同名暫存檔,後更名者ENOENT但目的檔已正確→視為成功),所以另設「錯誤內容+正確內容交錯」案例,才讓固定暫存名必然失敗.日後若動這段,三個變異(固定暫存名,拿掉單飛,拿掉更名容錯)都要重跑.
-- **rollup打包**:新增使用Node內建模組(`crypto`)時須同步補`toolg/gDistRollup.mjs`的`globals`與`external`,否則警告「No name was provided for external module」.驗證打包:用`w-package-tools/src/rollupFiles.mjs`把`fdTar`指到`./tmp/...`重建(它會先清空`fdTar`,切勿指向`dist/`),再`require`載入檢查匯出鍵。
-- **eslint規則**:`operator-linebreak`要求`+`在行尾;匯出清單`export { a, b }`最後一項不可有逗號(物件字面值則要求有).
-- **外審(sol,Codex)抓到而自測沒抓到的幾類**(日後同類程式先自查):①`AbortSignal.timeout`逾時的`DOMException.message`是唯讀getter,就地`err.message = ...`會另拋TypeError而遺失網址——包裝外來錯誤一律`new Error(msg, { cause })`;②並行呼叫共用同一個rejected promise,逐呼叫就地附加訊息會重複;③「檢查→刪除」之間檔案可能被別的行程換掉:刪前再取檔案身分(大小,mtime,ino)比對,測試用`fs.statSync`猴補丁在第2次取身分時以「寫swap檔+utimes+rename」發布好檔來重現;④先檢查通過的群組成員,在補下載的await期間可能被改,補完後要重新驗證整個群組;⑤`existsSync`不等於一般檔案,override與dev來源都要`statSync().isFile()`;⑥`finally`裡吞掉`rmSync`錯誤會讓訊息謊稱「已丟棄」;⑦測試用「所有檔案的總呼叫數 >= 2」斷言重試次數辨識力不足,要逐網址精確計數;⑧未錨定的`.npmignore`樣式(`g*.mjs`)與過窄的樣式(`/g.*`)各有誤傷與漏排,用夾具測樣式本身。
-- 截圖測試不可把「任何失敗」都當作無桌面而略過,會掩蓋exe真壞;改為明確環境變數`WMOUSEKEY_TEST_NO_DESKTOP=1`才略過。
-- 現有需可見Chrome與真實滑鼠的測試(`unit-mousekey`等)不能在有人使用本機時跑;驗證AHK路徑用上條無副作用做法。

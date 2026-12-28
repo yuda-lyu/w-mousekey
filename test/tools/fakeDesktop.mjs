@@ -8,7 +8,7 @@
 //  NODE_OPTIONS=--import=<本檔之file:///網址> node node_modules/mocha/bin/mocha.js --no-parallel test/unit-mousekey.test.mjs --timeout 180000
 //  FD_TREE: 被測樹根(含src/), 預設為本檔往上兩層(本套件根); 供對舊版快照(git archive解出之副本)實跑時指定;
 //    副本之測試須經w-playwright啟動(2026-11-13起瀏覽器一律經w-playwright, 本檔以其setBrowserTypeForTest強制無頭, 不再改寫playwright之chromium.launch, 故直接用playwright啟動之舊快照無法套用)
-//  FD_MUT: none | drop(輸入全不送達) | wrongchar(sendString/sendChar末字元改p) | rightAsLeft | dbl1 | scrollUp | noCombo
+//  FD_MUT: none | drop(輸入全不送達) | wrongchar(sendString/sendChar末字元改p) | rightAsLeft | dbl1 | scrollUp | noCombo | dragShort(拖曳於起點即放開) | dragSwap(拖曳之起點與終點對調)
 //  FD_LATE_MS: >0時輸入延後該毫秒才送達(呼叫端先返回)——非缺陷之時序變異
 //以mk.init/sc.init注入, 無法還原, 故只供獨立之mocha行程使用, 不得於一般測試行程載入.
 import path from 'path'
@@ -83,6 +83,12 @@ if (/mocha/.test(process.argv[1] || '')) {
         }
         case 'drag': {
             let [x1, y1, x2, y2, btn] = args
+            if (mut === 'dragShort') {
+                [x2, y2] = [x1, y1]
+            }
+            if (mut === 'dragSwap') {
+                [x1, y1, x2, y2] = [x2, y2, x1, y1]
+            }
             let [px1, py1] = await toPage(p, x1, y1)
             let [px2, py2] = await toPage(p, x2, y2)
             await p.mouse.move(px1, py1)

@@ -12,6 +12,7 @@ import compare from '../src/compare.mjs'
 import runScp from '../src/runScp.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
 import { setBinEnv, toolsDir } from './tools/binEnv.mjs'
+import { openDirLinks } from './tools/dirLink.mjs'
 import { rmTree } from './tools/rmTree.mjs'
 
 //檔案讀寫之失敗詞彙與暫存圖(dspec〈輸入參數之檢測機制〉K9、V19、V20: 訊息為固定詞彙, 不含路徑與檔案內容, 系統錯誤保留code; R-FS-DIAG: 原子寫入):
@@ -103,6 +104,9 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
             let was = tmpShots()
             let err = await errOf(() => sc.screenFull())
             assert.ok(err, '截圖exe失敗須向外拋錯')
+            //spec dspec〈診斷輸出與遮罩〉D2: 固定詞彙加離開碼, 不帶外部程式之輸出
+            assert.ok(err instanceof Error)
+            assert.strictEqual(err.message, 'screen: the screenshot process exited with an error (code 3)')
             //前提: 替身確實於結束時已寫出暫存圖(否則殘留檢查無鑑別力)
             assert.strictEqual(execInfo.length, 1)
             assert.strictEqual(execInfo[0].existedAtExit, true, '夾具前提: 替身結束時暫存圖已存在')
@@ -240,10 +244,162 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
         }
     })
 
+    //四個存圖函數皆走真實之sc(截圖exe以替身取代, execInfo為啟動次數): 寫入路徑於截圖與讀圖之前即檢測
+    describe('存圖之路徑檢測先於截圖', function () {
+        let links = null
+
+        before(function () {
+            if (!isWin) {
+                this.skip()
+            }
+            links = openDirLinks(dir)
+        })
+        after(function () {
+            if (links) links.close()
+        })
+
+        let NOT_READ = path.join(dir, 'no-such-image.png') //不存在之圖: 走到讀圖者以讀圖失敗之訊息現形
+        let saves = [
+            ['screenFullSave', (fp) => sc.screenFullSave(fp), 'screen: failed to write the image file'],
+            ['screenSave', (fp) => sc.screenSave(5, 4, 10, 8, fp), 'screen: failed to write the image file'],
+            ['screenAndDrawCircle', (fp) => compare.screenAndDrawCircle(0, 0, 40, 20, 10, 10, fp), 'compare: failed to write the image file'],
+            ['calcSimilarityAndDraw', (fp) => compare.calcSimilarityAndDraw(NOT_READ, NOT_READ, 1, fp), 'compare: failed to write the image file'],
+        ]
+
+        for (let [name, save, message] of saves) {
+
+            it(`${name}: 無法寫入之路徑以存圖失敗之固定訊息拒絕, 不截圖、不讀圖、不建立任何資料夾; 對應於系統錯誤者附code`, async function () {
+                let fpFile = path.join(fdSecret, `${name}-file`)
+                let fpRo = path.join(fdSecret, `${name}-readonly.png`)
+                fs.writeFileSync(fpFile, 'x')
+                fs.writeFileSync(fpRo, 'x')
+                fs.chmodSync(fpRo, 0o444)
+                let cases = [
+                    ['undefined', undefined, undefined],
+                    ['空字串', '', undefined],
+                    ['含NUL', `${path.join(fdSecret, 'a')}\0.png`, undefined],
+                    ['結尾為分隔字元', fdSecret + path.sep, undefined],
+                    ['上層不存在', path.join(fdSecret, 'none', 'x.png'), 'ENOENT'],
+                    ['上層為檔案', path.join(fpFile, 'x.png'), 'ENOTDIR'],
+                    ['既有之資料夾', fdSecret, 'EISDIR'],
+                    ['唯讀之檔案', fpRo, 'EPERM'],
+                    ['保留裝置名', path.join(fdSecret, 'nul'), undefined],
+                    ['尾端為點', path.join(fdSecret, 'x.png.'), undefined],
+                    ['含不接受之字元', path.join(fdSecret, 'a<b.png'), undefined],
+                    ['檔名過長', path.join(fdSecret, `${'a'.repeat(252)}.png`), undefined],
+                ]
+                if (links.ok) {
+                    let fdReal = path.join(links.dir, `${name}-real`)
+                    fs.mkdirSync(fdReal)
+                    cases.push(['指向資料夾之連結', links.link(fdReal, `${name}-link`), 'EISDIR'])
+                    let fdGone = path.join(links.dir, `${name}-gone`)
+                    fs.mkdirSync(fdGone)
+                    let fpDangling = links.link(fdGone, `${name}-dangling`)
+                    fs.rmdirSync(fdGone)
+                    cases.push(['指不到目標之連結', fpDangling, 'EISDIR'])
+                }
+                try {
+                    let was = fs.readdirSync(fdSecret).sort()
+                    for (let [label, fp, code] of cases) {
+                        let err = await errOf(() => save(fp))
+                        assert.ok(err, label)
+                        assert.strictEqual(err.message, message, label)
+                        assert.strictEqual(err.code, code, label)
+                    }
+                    //spec V17: 檢測先於副作用
+                    assert.strictEqual(execInfo.length, 0, '不得啟動截圖exe')
+                    assert.deepStrictEqual(fs.readdirSync(fdSecret).sort(), was, '不得留下任何檔案或資料夾')
+                }
+                finally {
+                    fs.chmodSync(fpRo, 0o666)
+                }
+            })
+        }
+
+        it('可寫入之名稱不因檢測而被拒(正向對照): 長度恰255、保留裝置名加副檔名、上層為指向資料夾之連結、相對路徑', async function () {
+            let fps = [path.join(fdSecret, `${'a'.repeat(251)}.png`), path.join(fdSecret, 'nul.png'), path.relative(process.cwd(), path.join(fdSecret, 'rel.png'))]
+            if (links.ok) {
+                let fdReal = path.join(links.dir, 'ok-real')
+                fs.mkdirSync(fdReal)
+                fps.push(path.join(links.link(fdReal, 'ok-link'), 'x.png'))
+            }
+            for (let fp of fps) {
+                let r = await sc.screenFullSave(fp)
+                assert.ok(fs.readFileSync(fp).equals(r), path.basename(fp).slice(0, 20))
+                fs.unlinkSync(fp)
+            }
+        })
+
+        it('通過檢測後上層資料夾被移除: 以存圖失敗之固定訊息拒絕, 不自行重建資料夾', async function () {
+            let runs = saves.slice(0, 3)
+            runs.push(['calcSimilarityAndDraw', (fp) => compare.calcSimilarityAndDraw(fpStub, fpStub, 1, fp), saves[3][2]])
+            for (let [name, save, message] of runs) {
+                let fd = path.join(dir, `gone-${name}`)
+                fs.mkdirSync(fd)
+                let pm = save(path.join(fd, 'x.png')).then(() => null, (e) => e)
+                fs.rmdirSync(fd) //檢測於呼叫當下即完成, 截圖與讀圖尚在進行
+                let err = await pm
+                assert.strictEqual(err && err.message, message, name)
+                assert.strictEqual(fs.existsSync(fd), false, name)
+            }
+            assert.strictEqual(execInfo.length, 3, '夾具前提: 前三者之失敗發生於截圖之後')
+        })
+
+        it('相對路徑以呼叫當下之工作目錄為準: 截圖期間工作目錄改變, 仍寫入呼叫時所指之處', async function () {
+            let cwd = process.cwd()
+            let fdA = path.join(dir, 'cwdA')
+            let fdB = path.join(dir, 'cwdB')
+            fs.mkdirSync(fdA)
+            fs.mkdirSync(fdB)
+            process.chdir(fdA)
+            try {
+                let pm = sc.screenFullSave('shot.png')
+                process.chdir(fdB)
+                await pm
+            }
+            finally {
+                process.chdir(cwd)
+            }
+            assert.deepStrictEqual([fs.readdirSync(fdA), fs.readdirSync(fdB)], [['shot.png'], []])
+        })
+
+        it('screenAndDrawCircle: 截圖後繪製失敗者既有檔不變; 成功者只於畫完後寫入一次, 不留暫存檔', async function () {
+            let fd = path.join(dir, 'circle')
+            fs.mkdirSync(fd)
+            let fp = path.join(fd, 'c.png')
+            fs.writeFileSync(fp, 'old content')
+
+            //圓心非數字: 截圖已完成, 於繪製時失敗
+            let err = await errOf(() => compare.screenAndDrawCircle(0, 0, 40, 20, 'x', 10, fp))
+            assert.ok(err)
+            assert.strictEqual(execInfo.length, 1, '夾具前提: 失敗發生於截圖之後')
+            assert.strictEqual(fs.readFileSync(fp, 'utf8'), 'old content')
+
+            //成功: 記錄對fp之每次改名就位
+            let origRename = fs.renameSync
+            let renames = []
+            fs.renameSync = function (a, b) {
+                renames.push(path.basename(b))
+                return origRename.call(fs, a, b)
+            }
+            try {
+                await compare.screenAndDrawCircle(0, 0, 40, 20, 20, 10, fp, { drawCircleRadius: 5, drawBorderWidth: 1 })
+            }
+            finally {
+                fs.renameSync = origRename
+            }
+            assert.deepStrictEqual(renames, ['c.png'])
+            assert.deepStrictEqual(fs.readdirSync(fd), ['c.png'])
+            let { data, info } = await sharp(fp).raw().toBuffer({ resolveWithObject: true })
+            let at = (x, y) => Array.from(data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3))
+            assert.deepStrictEqual([info.width, info.height, at(25, 10), at(20, 10)], [40, 20, [255, 0, 0], [10, 120, 230]], '圓周為紅色, 圓心為原畫面')
+        })
+    })
+
     describe('compare之讀圖與存檔', function () {
         let fpTar = path.join(dir, 'target.png')
         let fpScreen = path.join(dir, 'screen.png')
-        let origScreenSave = null
+        let origScreen = null
         let screenImg = null
 
         before(async function () {
@@ -251,17 +407,12 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
             screenImg = await sharp({ create: { width: 400, height: 240, channels: 3, background: { r: 224, g: 224, b: 224 } } })
                 .composite([{ input: path.join(imgsDir, 'target.png'), left: 120, top: 70 }]).png().toBuffer()
             fs.writeFileSync(fpScreen, screenImg)
-            origScreenSave = sc.screenSave
-            //替身: 檔案不存在時寫入畫面(只寫入夾具資料夾內之路徑), 已存在者不動(供唯讀檔之案)
-            sc.screenSave = async (x, y, width, height, fp) => {
-                if (!fs.existsSync(fp)) {
-                    fs.writeFileSync(fp, screenImg)
-                }
-                return screenImg
-            }
+            origScreen = sc.screen
+            //替身: 只回傳畫面, 不寫檔(screenAndDrawCircle於記憶體取截圖)
+            sc.screen = async () => screenImg
         })
         after(function () {
-            sc.screenSave = origScreenSave
+            sc.screen = origScreen
         })
 
         it('讀圖失敗(不存在、為資料夾、無效路徑): 固定詞彙, 不含路徑, 系統錯誤保留code; 目標圖與畫面圖兩處皆是', async function () {
@@ -359,7 +510,7 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
                 ['screenAndDrawCircle', (fp) => compare.screenAndDrawCircle(0, 0, 400, 240, 160, 110, fp, {})],
             ]) {
                 let fp = path.join(fdSecret, `${name}-ro.png`)
-                fs.writeFileSync(fp, screenImg) //可讀取之合法圖(screenAndDrawCircle之替身不覆寫既有檔)
+                fs.writeFileSync(fp, screenImg)
                 fs.chmodSync(fp, 0o444)
                 try {
                     let err = await errOf(() => run(fp))

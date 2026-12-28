@@ -1,10 +1,10 @@
-import execProcess from 'wsemi/src/execProcess.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import cint from 'wsemi/src/cint.mjs'
 import ensureBins from './ensureBins.mjs'
+import execBin from './execBin.mjs'
 import ks from './keySyntax.mjs'
 
 
@@ -78,19 +78,23 @@ function normalizeDir(dir) {
 async function moukeyAhk(action, args = []) {
     let scriptName = null
     let scriptArgs = args
+    let n = 0 //內容之單位數(點擊次數、捲動格數、字元數), 執行時限隨之增加
     switch (action) {
     case 'click':
         scriptName = 'zclick.ahk'
+        n = args[3]
         break
     case 'drag':
         scriptName = 'zdrag.ahk'
         break
     case 'scroll':
         scriptName = 'zwheel.ahk'
+        n = args[3]
         break
     case 'sendChar':
     case 'sendString':
         scriptName = 'zsend.ahk'
+        n = args[0].length
         break
     case 'sendCombo':
         scriptName = 'zsendcombo.ahk'
@@ -112,8 +116,8 @@ async function moukeyAhk(action, args = []) {
     //execFile要求args為string
     let argsStr = scriptArgs.map((a) => String(a))
 
-    //execProcess以execFile模式執行AHK, 非0結束碼或啟動失敗時reject (stderr不視為錯誤)
-    return execProcess(bins[AHK_EXE], ['/force', bins[scriptName], ...argsStr], { mode: 'execFile' })
+    //execBin, 非0結束碼、啟動失敗或逾時時reject
+    await execBin('mousekey', 'input process', bins[AHK_EXE], ['/force', bins[scriptName], ...argsStr], n)
 }
 
 

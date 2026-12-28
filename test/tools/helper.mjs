@@ -53,12 +53,12 @@ export async function assertDesktopVisible() {
     }
 }
 
-//頁面內之事件紀錄器(page.addInitScript, 每次載入新文件即重置): 以window.__mkEv記錄輸入事件, 供測試以「已送達之事件」而非固定延時同步
+//頁面內之事件紀錄器(page.addInitScript, 每次載入新文件即重置): 以window.__mkEv記錄輸入事件(滑鼠事件附視窗內座標x、y與按鈕), 供測試以「已送達之事件」而非固定延時同步
 function recorderScript() {
     window.__mkEv = []
-    for (let type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'input']) {
+    for (let type of ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'input']) {
         window.addEventListener(type, (e) => {
-            window.__mkEv.push({ type, key: e.key || null })
+            window.__mkEv.push({ type, key: e.key || null, x: e.clientX, y: e.clientY, button: e.button })
         }, true)
     }
 }

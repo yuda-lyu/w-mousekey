@@ -5,6 +5,8 @@ import sharp from 'sharp'
 import { mock } from 'node:test'
 import sc from '../src/screen.mjs'
 import mk from '../src/mousekey.mjs'
+import ckPic from '../src/ckPic.mjs'
+import ckPics from '../src/ckPics.mjs'
 import waitPics from '../src/waitPics.mjs'
 import runScp from '../src/runScp.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
@@ -188,7 +190,7 @@ describe('waitPics與runScp之opt讀取', function () {
             assert.deepStrictEqual(inherited.events, [], '自有者存在時繼承者亦不被呼叫')
         })
 
-        it('鍵之讀取順序(V11): numMax、timeDelay、onTrace依序各讀一次, 其後才讀debug(funLog僅debug為true時才讀)', async function () {
+        it('鍵之讀取順序(V11): numMax、timeDelay、ckPic之各鍵、onTrace依序各讀一次, 其後才讀debug(funLog僅debug為true時才讀); 輪詢期間不再讀取', async function () {
             let order = []
             let opt = new Proxy(optBase(), {
                 getOwnPropertyDescriptor(t, k) {
@@ -197,9 +199,30 @@ describe('waitPics與runScp之opt讀取', function () {
                 },
             })
             assert.strictEqual(await waitPics('target', opt), false)
-            //其後為ckPic自己之讀取, 不在此斷言; 本層之四個鍵為最先讀取之四筆
-            assert.deepStrictEqual(order.slice(0, 4), ['numMax', 'timeDelay', 'onTrace', 'debug'])
-            assert.strictEqual(order.slice(0, 4).filter((k) => k === 'onTrace').length, 1)
+            //spec: 選項於入口取一次快照, 各輪不再讀呼叫端之opt; 故全程之讀取即為入口之一次
+            assert.deepStrictEqual(order, [
+                'numMax', 'timeDelay',
+                'threshold', 'withClick', 'withDrag', 'fdTmp', 'fdTar', 'modeCompare', 'x', 'y', 'width', 'height', 'dx', 'dy', 'dx1', 'dy1', 'dx2', 'dy2',
+                'onTrace', 'debug',
+            ])
+        })
+    })
+
+    describe('ckPic、ckPics', function () {
+
+        it('鍵之讀取順序(V11): ckPic之各鍵依序各讀一次, 其後才讀debug; ckPics於入口讀一次, 其後各張圖不再讀取', async function () {
+            let keys = ['threshold', 'withClick', 'withDrag', 'fdTmp', 'fdTar', 'modeCompare', 'x', 'y', 'width', 'height', 'dx', 'dy', 'dx1', 'dy1', 'dx2', 'dy2', 'debug']
+            for (let fn of [(opt) => ckPic('target', opt), (opt) => ckPics(['target', 'target'], opt)]) {
+                let order = []
+                let opt = new Proxy(optBase(), {
+                    getOwnPropertyDescriptor(t, k) {
+                        order.push(k)
+                        return Reflect.getOwnPropertyDescriptor(t, k)
+                    },
+                })
+                assert.strictEqual(await fn(opt), false)
+                assert.deepStrictEqual(order, keys)
+            }
         })
     })
 

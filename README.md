@@ -21,7 +21,7 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 - 其他作業系統:可安裝與 `import`;操作滑鼠鍵盤與錄製之函數以 `operating system is not windows` 拒絕,不下載執行檔
 
 ## API 一覽
-<!-- wpt:api:start files=mousekey.mjs,screen.mjs,compare.mjs,ckPic.mjs,ckPics.mjs,waitPics.mjs,runScp.mjs,recScp.mjs,keySyntax.mjs,ensureBins.mjs -->
+<!-- wpt:api:start files=mousekey.mjs,screen.mjs,compare.mjs,ckPic.mjs,ckPics.mjs,waitPics.mjs,runScp.mjs,recScp.mjs,keySyntax.mjs,ensureBins.mjs,getSettings.mjs -->
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
@@ -34,11 +34,21 @@ Windows滑鼠鍵盤操控與螢幕圖像比對之自動化工具
 | mousekey.sendString | str | 送出純文字字串(SendText) |
 | mousekey.sendCombo | combo | 送出組合鍵 |
 | screen.init | [opt], [opt.screenshot] | 注入外部之截圖函數，取代內建之截圖實作 |
+| screen.screenFull |  | 截取整個螢幕 |
+| screen.screen | x, y, width, height | 截取螢幕之一個區域 |
+| screen.screenFullSave | fp | 截取整個螢幕並存為PNG檔 |
+| screen.screenSave | x, y, width, height, fp | 截取螢幕之一個區域並存為PNG檔 |
+| compare.calcSimilarity | fpTar, fpScreen, scale, [opt], [opt.useToGray] | 於畫面圖內尋找與目標圖最相似之位置，回傳相似度與位置 |
+| compare.calcSimilarityAndDraw | fpTar, fpScreen, scale, fp, [opt], [opt.useToGray], [opt.drawBorderWidth], [opt.drawBorderColor] | 於畫面圖內尋找與目標圖最相似之位置，並將該處框線標示於畫面圖後存為PNG檔 |
+| compare.screenAndDrawCircle | x, y, width, height, px, py, fp, [opt], [opt.drawCircleRadius], [opt.drawBorderWidth], [opt.drawBorderColor] | 截取螢幕區域，於指定位置畫圓標示後存為PNG檔 |
 | ckPic | name, [opt], [opt.fdTar], [opt.fdTmp], [opt.modeCompare], [opt.x], [opt.y], [opt.width], [opt.height], [opt.threshold], [opt.withClick], [opt.withDrag], [opt.dx] | 截取螢幕區域，以圖片{fdTar}/{name}.png做影像比對，相似度高於threshold時依設定點擊與拖曳 |
+| ckPics | names, [opt] | 依序辨識多張圖片(withClick時一併點擊)，任一張辨識成功即結束，每張只辨識一次 |
 | waitPics | names, [opt], [opt.numMax], [opt.timeDelay], [opt.onTrace] | 輪詢螢幕直到辨識到指定圖片(withClick時一併點擊)，多張圖時任一張辨識成功即結束 |
 | runScp | inputFile, [opt], [opt.onTrace] | 讀取腳本檔並依序執行滑鼠點擊步驟 |
 | recScp | fp | 錄製滑鼠左鍵點擊並於Ctrl+C時寫成腳本檔(供runScp執行) |
+| keySyntax.xdotoolToAhk | input | 將xdotool風格之組合鍵字串轉為AutoHotkey之Send語法 |
 | ensureBins | [opt] | 取得本套件之外部執行檔(AutoHotkey64.exe、z*.ahk腳本、screenCapture_*.exe): 首次使用時下載(或自鏡像取得)並以bin/manifest.json之SHA-256與大小校驗, 之後自快取取得(亦校驗) |
+| getSettings |  | 讀取工作目錄之設定檔(./setting.json，JSON5格式) |
 
 <!-- wpt:api:end -->
 
@@ -203,6 +213,27 @@ catch (err) {
 
 本版不保留舊版相容(程式碼品質優先,破壞性變更由下游連帶修正):
 
+### 晚於 1.0.125 之變更
+
+| 對象 | 改前 | 改後 | 使用端該怎麼改 |
+|---|---|---|---|
+| `mousekey` 各動作、`screen` 各截圖函數:AutoHotkey 或截圖程式執行失敗 | 以**字串** reject,內含外部程式之輸出(含腳本之絕對路徑) | 以 `Error` reject,固定訊息 `mousekey: the input process exited with an error (code N)`、`mousekey: failed to start the input process (<系統錯誤碼>)`(`screen` 為 `screen: … the screenshot process …`);系統錯誤碼另在 `code` | 以字串內容判斷者改看 `err.message` 與 `err.code` |
+| 同上:外部程式不結束 | 永遠等待 | 時限為 60 秒加每字元(每次點擊、每格捲動)0.1 秒,逾時結束該行程並 reject(`mousekey: the input process timed out`、`screen: the screenshot process timed out`,`code` 為 `TIMEOUT`) | 無須修改;須辨識逾時者看 `code` |
+| `keySyntax.xdotoolToAhk`、`mousekey.sendCombo`:鍵名錯誤 | `Error` 不帶 `code` | `code` 為 `E_ARG`,訊息不變 | 無須修改;可改以 `code` 辨識 |
+| `waitPics`、`ckPics` 之 `opt` | 每輪、每張圖各重讀一次 `opt`,執行期間改動 `opt` 會改變其後之點擊、門檻、位置與資料夾 | 於入口取一次,其後改動不影響本次呼叫;`ckPic` 之選項無效者於第 1 輪之前即 reject,`waitPics` 不發任何 `onTrace` 事件(原先發 `round`、`error`),`numMax: 0` 者亦然 | 需中途更換選項者,結束該次呼叫後以新選項重新呼叫 |
+| `ckPic`:目標圖不存在 | 先建立 `fdTmp` 才 reject | 不建立 `fdTmp` | 無須修改 |
+| `waitPics`、`ckPics`、`ckPic` 之 `opt.fdTar`、`opt.fdTmp` 給相對路徑者 | 每輪、每張圖各依當時之工作目錄解析 | 於呼叫當下解析為絕對路徑,其後工作目錄改變者不影響本次呼叫 | 無須修改 |
+| `mousekey.sendCombo`、`keySyntax.xdotoolToAhk`:以修飾鍵或 `Scroll_Lock` 為主鍵 | `super`、`super_l`、`super_r`、`meta`、`win`、`control_l`、`control_r`、`shift_l`、`shift_r`、`alt_l`、`alt_r`、`Scroll_Lock` 原樣置於大括號內,而 AutoHotkey 無此等鍵名 | 轉為 AutoHotkey 之鍵名(`super`、`super_l`、`meta`、`win` 為 `{LWin}`,`super_r` 為 `{RWin}`,`control_l` 為 `{LCtrl}`,餘類推;`Scroll_Lock` 為 `{ScrollLock}`);作為修飾鍵者(如 `super+l`)不變 | 無須修改;自行比對 `xdotoolToAhk` 輸出者更新期望值 |
+| 同上:主鍵為 `^`、`!`、`#`、`{`、`}` | 原樣輸出,被 AutoHotkey 當成修飾鍵或語法而得不到該鍵 | 置於大括號內(如 `ctrl+!` 為 `^{!}`),送出該字元之按鍵 | 無須修改 |
+| `screenSave`、`screenFullSave`、`compare.calcSimilarityAndDraw`、`compare.screenAndDrawCircle` 之 `fp` | 截圖或讀圖之後,寫檔時才 reject | 先於截圖與讀圖檢測,無效即 reject(訊息同寫檔失敗之固定訊息);尾端為點或空白、恰為 Windows 保留裝置名之名稱(含上層資料夾)一律拒絕 | 檔名改用一般名稱 |
+| `compare.screenAndDrawCircle` | 先以原始截圖覆寫 `fp`,再讀回、繪製、寫入;繪製失敗時原檔已被取代 | 於記憶體內畫完才寫入一次,失敗時原檔不變;`fp` 無效之訊息由 `screen: failed to write the image file` 改為 `compare: failed to write the image file` | 比對該訊息者更新字樣 |
+| `recScp(fp)` | 上層為檔案、中間資料夾之名稱無效、檔名過長、唯讀檔等,錄完才於寫檔失敗 | 錄製前即 reject:`invalid fp: must not contain a name that is reserved on Windows or ends with a dot or space`、`invalid fp: file name too long`、`invalid fp: must be under a folder`、`invalid fp: must be writable`;保留裝置名加副檔名(如 `nul.json`)可正常寫入,不再拒絕 | 更換路徑 |
+| `recScp`:按下 Ctrl+C 之後 | 立即寫檔,最後一次點擊尚在輸出途中者遺失;錄製腳本之錯誤輸出原樣印出 | 等錄製行程之輸出收完(至多 2 秒)才寫檔;錯誤輸出只提示一次 `recScp: the recording process reported an error` | 無須修改 |
+| `getSettings()` | 任何失敗皆回傳 `{}`;內容不是物件者原樣回傳 | 只有 `./setting.json` 不存在才回傳 `{}`;讀不到、不是合法之 JSON5、內容不是物件者拋固定訊息(`getSettings: failed to read the setting file`、`getSettings: failed to parse the setting file`、`getSettings: invalid setting: must be an object`) | 修正設定檔內容;要忽略者自行 `try/catch` |
+
+- `ckPic` 以本次截圖之內容比對,不從 `{fdTmp}/{name}.all.png` 讀回:同名之並行呼叫各自點到自己區域內之位置;`{name}.all.png`、`{name}.det.png` 照舊寫出,只供查看(同名者後寫者為準).
+- `compare` 之 `fpTar`、`fpScreen` 另收圖檔內容之 `Uint8Array`(含 `Buffer`);灰階、調色盤、16 位元、CMYK 之圖檔明確轉為 8 位元三通道之 RGB(原已得相同結果),解出之資料長度不合者 reject `compare: failed to decode the image as 8-bit RGB`.並行之首次呼叫不再有永遠不結束者,各次比對不論成敗皆釋放影像記憶體.
+
 ### 決定實體輸入與寫入目標之參數:給了而無效即拒絕
 
 下列參數決定是否送出滑鼠鍵盤輸入、送出幾次、落在何處、送出什麼,或寫入何處.**給了而無效即拒絕**(回傳之 Promise reject),不改用預設,且先於任何截圖與滑鼠鍵盤動作;選填者之未給、`null`、`undefined` 取預設,必須之內容參數則無預設、一併拒絕:
@@ -224,7 +255,7 @@ catch (err) {
 
 - 錯誤訊息為固定詞彙、不含給定值:`invalid count: must be an integer from 0 to 1000`、`invalid x: must be a valid number`(座標,名稱依參數)、`invalid str: must be a string or a finite number`、`invalid opt.<鍵>: must be …`(如 `invalid opt.modeCompare: must be one of 'gray', 'color'`、`invalid opt.fdTar: must be a non-empty string`)、`invalid script[<序號>].repeat: must be a safe integer`.
 - 座標先於點擊次數、按鈕與方向檢測;合法之數值座標(含小數、負數)送出之內容不變,標準寫法之數字字串(如 `'7'`、`'-3'`)轉值後字串化亦同原字串,僅含空白、科學記號、正號等之寫法改以數值送出.
-- `waitPics`、`ckPics` 轉傳之 `fdTar`、`modeCompare` 由 `ckPic` 檢測:無效時於第 1 輪之首次 `ckPic`、任何截圖之前拒絕(`waitPics` 之 `onTrace` 收到 `round`、`error`).
+- `waitPics`、`ckPics` 於入口檢測 `ckPic` 之全部選項:無效時於第 1 輪、任何截圖之前拒絕,`waitPics` 之 `onTrace` 不收到任何事件(1.0.125 以前為第 1 輪時才拒絕,見〈晚於 1.0.125 之變更〉).
 - `dx1`～`dy2` 即使 `withDrag` 為 `false`、`dx`／`dy` 即使 `withClick` 為 `false`,給了無效值仍拒絕.
 - `ckPic` 建立 `fdTmp` 失敗(如該路徑為既有檔案)時於截圖前 reject `ckPic: failed to create the folder of opt.fdTmp`(原忽略結果,截圖後寫檔才失敗);指向資料夾之目錄連結照舊可用.
 - `ensureBins(opt)` 之 `opt` 非一般物件(字串、數字、陣列、類別實例等)即 reject `invalid opt: must be a readable object`(`code` 為 `E_ARG`、`step` 為 `argument`),不取任何檔(原展開成逐字鍵或採其屬性後照常取檔).檢測與取鍵由 wsemi `fsEnsureBins` 之 `callerOpt` 統一完成(本套件不再自寫):`pkgRoot`、`floatingManifestUrl`、`callerOpt` 與 Node 內建模組之注入鍵(`path`、`fs`、`crypto`、`Readable`、`pipeline`、`spawn`)不讀其值、不採用(除 `pkgRoot`、`floatingManifestUrl` 外,原給了而無效即 `E_ARG`,現一律忽略;`floatingManifestUrl` 之存取器拋錯原為 `E_ARG`,現視為未給);`opt` 之鍵依自有屬性描述讀取(原只收可列舉之鍵,不可列舉之自有 `names` 原被忽略而取全部檔,現照其值取檔).
@@ -238,14 +269,14 @@ catch (err) {
 
 - 數值收數字字串(可含頭尾空白、科學記號)並**使用轉換後之值**:`ckPic` 之 `x`、`y`、`width`、`height`、`threshold`、`dx`、`dy`、`dx1`、`dy1`、`dx2`、`dy2`,`waitPics` 之 `numMax`、`timeDelay`,`compare` 之 `drawBorderWidth`、`drawCircleRadius`,腳本(`runScp`)之 `repeat`、`x`、`y`、`delay`.原本 `dx: '5'` 會與中心座標做字串串接而點到錯誤位置.
 - 上表以外之鍵,給了而非該種類之值**視為未給、改用預設**,不再靠隱式轉換或由下層拋錯:`timeDelay` 非 0~2147483647 之有效數字取 1500(原約 10 毫秒);`drawBorderWidth`(1~32767 之整數)、`drawCircleRadius`(1~2147483647 之整數)非該範圍者取預設(原數字字串、`Infinity`、超出上限者拋錯);`useToGray` 非布林取 `false`;`drawBorderColor` 非可解析之顏色字串(非字串、空字串、`'zzz'` 等)取 `'#f00'`(原拋 `invalid color`;`calcSimilarityAndDraw`、`screenAndDrawCircle` 同一判定).(`ckPic` 之 `fdTar`、`modeCompare` 已改為給了而無效即拒絕,見上表.)
-- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`waitPics` 之 `numMax: 0` 未呼叫 `ckPic`,不檢 `ckPic` 之鍵(`ckPics([])` 現於入口即拒絕,見下節).`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵(含 `drawBorderColor`)等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).`waitPics`、`runScp` 之 `onTrace` 只收 `opt` 自有之函數(原讀整個 `opt` 而讀到繼承之鍵,`runScp` 之類別實例 `opt` 之 `onTrace` 原被採用,現視為未給);`opt` 讀取即拋錯(已撤銷之 Proxy、`onTrace` 之存取器拋錯)原拋原生錯誤,現 `waitPics` 之 `opt` 為不可讀者拒絕 `invalid opt: must be a readable object`(`onTrace` 之存取器拋錯視為未給),`runScp` 視為未給;`waitPics` 之 `timeDelay` 給 `-0` 時事件與等待取 `0`.
+- `opt` 須為一般物件且只讀其自有屬性(繼承屬性與類別實例之屬性不採用);`ckPic`、`waitPics`(`ckPics` 經 `ckPic`)之 `opt` 非一般物件即拒絕(`invalid opt: must be a readable object`);`waitPics` 之 `numMax: 0` 亦檢測 `ckPic` 之鍵(`ckPics([])` 現於入口即拒絕,見下節).`opt.debug: true` 時,改用預設之鍵會輸出警告(`waitPics` 之 `timeDelay`、`compare` 之繪製鍵(含 `drawBorderColor`)等;`ckPic` 之鍵皆為給了而無效即拒絕,不改用預設,故無此警告).`waitPics`、`runScp` 之 `onTrace` 只收 `opt` 自有之函數(原讀整個 `opt` 而讀到繼承之鍵,`runScp` 之類別實例 `opt` 之 `onTrace` 原被採用,現視為未給);`opt` 讀取即拋錯(已撤銷之 Proxy、`onTrace` 之存取器拋錯)原拋原生錯誤,現 `waitPics` 之 `opt` 為不可讀者拒絕 `invalid opt: must be a readable object`(`onTrace` 之存取器拋錯視為未給),`runScp` 視為未給;`waitPics` 之 `timeDelay` 給 `-0` 時事件與等待取 `0`.
 - 腳本步驟之 `x`、`y` 不再收 `Infinity`、`'0x10'` 等(拋錯,訊息為 `invalid script[<序號>].steps[<序號>].x: must be a safe integer`〔`y` 同〕,序號從 0 起,原 `invalid x[<值>]` 回顯給定值);`delay` 非 0~2147483647 之整數取 0.
 - `recScp` 寫腳本檔失敗時以離開碼 1 結束並輸出原因(原本離開碼 0、無任何訊息).
 
 ### 名稱、檔案路徑、按鍵語法與腳本內容之檢測
 
 - **圖檔名稱**:`ckPic` 之 `name`、`waitPics`／`ckPics` 之 `names`(單一字串,或非空陣列且每個元素)須為單一路徑段之非空字串(不含路徑分隔字元、不為 `.`／`..`、不含控制字元與 `<>:"|?*`、尾端非點或空白、非 Windows 保留裝置名),否則於入口 reject(固定訊息 `invalid name: …`、`invalid names[<序號>]: …`、`invalid names: …`,不含給定值),先於任何輪次、截圖、寫檔與點擊.名稱組成 `{fdTar}/{name}.png` 與 `{fdTmp}/{name}.all.png`,原 `'../x'`、`'../pic/target'` 可使產物寫到 `fdTmp` 之外.`waitPics` 之 `names` 為非陣列(數字、物件、`Set` 等)者,原空轉 `numMax` 輪(預設約 90 秒)後回傳 `false`,現於入口 reject;`ckPics([])` 原回傳 `undefined`,現 reject.陣列與元素之判定同 wsemi `chkValues`(空洞、`[null]`、存取器元素、不可讀之陣列皆拒絕),檢測後使用其快照,其後改寫陣列不影響該次呼叫.
-- **`recScp(fp)`**:`fp` 須為可寫入之檔案路徑(非空字串、不含 NUL、非根或磁碟機代號、非以路徑分隔字元結尾、非 `.`／`..`、不為既有之資料夾),無效即 reject(`invalid fp: …`),先於取得執行檔、啟動錄製與錄製(原錄完才於寫檔失敗而錄製內容全失).錄製行程無法啟動(執行檔不存在、無權限)或於 Ctrl+C 之前即結束時,原 `'error'` 事件無人處理使行程崩潰、提前結束則無聲掛住;現 reject 固定詞彙 `recScp: failed to start the recording process (<錯誤碼>)`、`recScp: the recording process exited before the recording was stopped (code <離開碼>|signal <訊號>)`(不含原生錯誤之文字與路徑),不寫檔.
+- **`recScp(fp)`**:`fp` 須為可寫入之檔案路徑(非空字串、不含 NUL、非根或磁碟機代號、非以路徑分隔字元結尾、非 `.`／`..`、不為既有之資料夾;晚於 1.0.125 者另檢測各段名稱、上層與唯讀,見〈晚於 1.0.125 之變更〉),無效即 reject(`invalid fp: …`),先於取得執行檔、啟動錄製與錄製(原錄完才於寫檔失敗而錄製內容全失).錄製行程無法啟動(執行檔不存在、無權限)或於 Ctrl+C 之前即結束時,原 `'error'` 事件無人處理使行程崩潰、提前結束則無聲掛住;現 reject 固定詞彙 `recScp: failed to start the recording process (<錯誤碼>)`、`recScp: the recording process exited before the recording was stopped (code <離開碼>|signal <訊號>)`(不含原生錯誤之文字與路徑),不寫檔.
 - **`keySyntax.xdotoolToAhk`**:空段(`'ctrl+'`、`'ctrl+ +a'`、`'ctrl++v+'`)原被略過而悄悄改成別的按鍵,現拒絕(`xdotoolToAhk: invalid input: must be keys joined by '+' without empty segments`);修飾鍵與特殊鍵之查表只認自有屬性(原 `'constructor+v'` 取到 `Object.prototype` 之函數而繞過修飾鍵檢查,`'constructor'` 之輸出為函式原始碼字串);訊息為固定詞彙(`xdotoolToAhk: unknown modifier`,原回顯修飾鍵名稱).
 - **腳本(`runScp`)**:頂層為陣列者,每個元素須為一般物件,否則拒絕(`invalid script[<序號>]: must be an object`,先於任何點擊;原 `[null]` 被當成空陣列而靜默略過、`[null, null]` 卻通過並空跑).頂層只收單一腳本物件、腳本物件陣列;**空陣列為明載之無內容**(`no content found or empty script.`,`onTrace` 收到 `empty`),其餘頂層內容(`null`、數字、字串、布林)原同樣印無內容而靜默返回,現拒絕(`invalid script: must be an object or an array of objects`).
 - **腳本之步驟(`runScp`)**:`steps` 缺鍵或 `null` 為無步驟(照舊),給了而非陣列(物件、字串、數字、布林)原視為空而靜默略過(如把單一步驟誤寫成物件 `{ x, y }`,腳本照常「完成」卻一次也沒點擊),現拒絕(`invalid script[<序號>].steps: must be an array`).**全部腳本物件與全部步驟(`x`、`y`、`delay`)於任何點擊前檢測完**:原只預檢 `repeat`,步驟之 `x`、`y` 執行到該步才拋,已點擊之步驟不可收回;現任一步驟無效即拒絕(`invalid script[<序號>].steps[<序號>].x|y: must be a safe integer`),一次也不點擊,且不發任何 `onTrace` 事件(原先發 `start`、已執行步驟之 `step`、再發 `error`);`onTrace` 之 `error` 現只對應步驟之點擊拋錯.檢測所得之值即執行時使用之值.
@@ -255,7 +286,7 @@ catch (err) {
 ### 檔案讀寫之錯誤訊息、暫存截圖與錄製解析
 
 - **讀寫檔失敗之訊息為固定詞彙**(不含路徑與檔案內容,保留系統之 `code` 如 `ENOENT`、`EISDIR`、`EPERM`;原為 Node 原生訊息,內含完整路徑):`runScp` 讀腳本檔 `runScp: failed to read the script file`、解析 JSON5 `runScp: failed to parse the script file`(可附數字之行列號 ` (line L, column C)`,不含檔案內容;原 JSON5 訊息回顯出錯處之字元);`compare` 讀圖 `compare: failed to read the image file`、寫圖 `compare: failed to write the image file`;`screen` 讀暫存截圖 `screen: failed to read the screenshot file`、`screenFullSave`、`screenSave` 寫檔 `screen: failed to write the image file`.檔案讀得到而內容不是有效圖檔者,仍為圖檔解碼函式庫(`sharp`)之錯誤(不含路徑).`runScp` 之 `inputFile` 為非字串、空字串或含 NUL 者,原拋原生 `TypeError`(或含路徑之系統錯誤),現為同一讀取失敗之固定訊息.
-- **存圖改原子寫入**(`screenFullSave`、`screenSave`、`compare` 之 `calcSimilarityAndDraw`、`screenAndDrawCircle`):先寫同資料夾之暫存檔再改名,目標已存在則替換,中途失敗不留下寫了一半之檔;含中文之路徑可寫;**目標之上層資料夾須已存在**(不替呼叫端建立未指定之資料夾,同原行為),目標為資料夾時失敗;**目標為連結(符號連結、目錄連結)時亦失敗**(原經連結寫入其指向),目標為硬連結者只取代該檔名,其他檔名保留舊內容(原一併改變).失敗時之 `code` 於系統層錯誤(如唯讀、被占用之 `EPERM`、`EBUSY`)保留,於上層資料夾不存在或目標為資料夾等不涉系統呼叫之情形不帶 `code`.
+- **存圖改原子寫入**(`screenFullSave`、`screenSave`、`compare` 之 `calcSimilarityAndDraw`、`screenAndDrawCircle`):先寫同資料夾之暫存檔再改名,目標已存在則替換,中途失敗不留下寫了一半之檔;含中文之路徑可寫;**目標之上層資料夾須已存在**(不替呼叫端建立未指定之資料夾,同原行為),目標為資料夾時失敗;**目標為連結(符號連結、目錄連結)時亦失敗**(原經連結寫入其指向),目標為硬連結者只取代該檔名,其他檔名保留舊內容(原一併改變).失敗時之 `code`:系統層錯誤保留原值(如唯讀、被占用之 `EPERM`、`EBUSY`),上層不存在為 `ENOENT`、上層為檔案為 `ENOTDIR`、目標為資料夾或連結為 `EISDIR`,路徑本身無效(空字串、含 NUL、名稱不為 Windows 接受等)者不帶 `code`.
 - **截圖之暫存 png**(`screen`、`screenFull`):改由 wsemi `genTmpFilePath` 取名(`<系統暫存夾>/w-mousekey-shot-<行程編號>.<亂數>.png`,同行程多次呼叫不重名),**不論成功、截圖行程失敗或讀檔失敗皆刪除**(原截圖行程失敗或讀檔失敗時殘留於系統暫存夾).
 - **`recScp` 之錄製輸出解析**(抽為內部純函數 `src/recParser.mjs`,不匯出):錄製腳本每次點擊輸出 `Click <x> <y>` 並以 `\` 結尾(其後為換行);原以 chunk 為單位切段,**同一 chunk 含兩次點擊而第二段以換行起首者遺失**、**一次點擊被切在兩個 chunk 間者遺失**,且格式不符者被當成 `0` 記入;現跨 chunk 保留未完之尾段、只收符合 `Click <整數> <整數>` 之段(座標為安全整數,可為負),其餘段略過並於 stderr 輸出 `recScp: ignored <N> unrecognized output segment(s) of the recording process`(只含數量,不含內容);尾段逾 256 字元即丟棄並計入略過.步驟之 `delay` 仍為收到該次點擊之時刻與前一次之差.
 

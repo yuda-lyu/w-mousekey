@@ -20,6 +20,8 @@
 | R12 | 測試清理之刪除一律經 `test/tools/rmTree.mjs`(遞迴、帶 `maxRetries`／`retryDelay`);R06 之 wsemi 統一版與刻意「非空即略過」者除外 | 盤點指令(`git grep -n --untracked "rmSync(" -- test`);全套 |
 | R13 | 使用者給之名稱／路徑／語法／腳本內容之檢測(mk1168):`name`／`names` 須為單一路徑段(`chkPath(…,{segment:true})`)、`names` 為非空字串陣列(`isarr1`＋逐元素檢測,不用 `isearr`)且於入口檢測並取快照(容器與元素經 wsemi `chkValues`);`recScp(fp)` 入口檢測且錄製行程 `error`／`exit` 由本身處理;`keySyntax` 自有屬性查表、空段拒收、未知多字元主鍵限 `^[A-Za-z0-9_]+$`(mk1179);`runScp` 頂層須陣列或物件、`steps` 給了須為陣列、全部腳本與步驟於任何點擊前檢測完(mk1179,預檢與執行為同一判定);`threshold`／`count`／`amount` 有明定範圍;錯誤訊息用固定詞彙不回顯給定值(含 `ckPic` 之 `fdTar`／圖檔不存在,mk1179) | `test/unit-nameGuard.test.mjs`,`test/unit-recScpGuard.test.mjs`,`test/unit-keySyntax.test.mjs`,`test/unit-runScpTrace.test.mjs`,`test/unit-optValues.test.mjs`,`test/unit-waitPicsTrace.test.mjs`,`test/unit-inputGuard.test.mjs` |
 | R14 | 檔案讀寫、暫存截圖、錄製解析與 opt 讀取之收斂(mk1221):讀寫檔錯誤固定詞彙加 `code`(`fsReadText`／`chkFsResult`)、存圖原子寫入(`fsWriteBufferAtomic`,`createParent:false`)、暫存 png 以 `genTmpFilePath`＋`finally` 刪除、`getTrace` 只收自有 `onTrace`、`drawBorderColor` 無效取預設、`button` 之 `null` 取預設、`recScp` 解析抽為 `recParser`(跨 chunk、不收畸形) | `test/unit-fileIo.test.mjs`,`test/unit-recParser.test.mjs`,`test/unit-recScpChunks.test.mjs`,`test/unit-optRead.test.mjs`,`test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs` |
+| R15 | 非 Windows 時,執行類函數於下載、刪除、寫檔之前以固定訊息拒絕;`import` 與 `ensureBins` 不受限 | `test/unit-notWindows.test.mjs` |
+| R16 | 寫檔目標、外部程式、選項快照與影像比對(mk1764):`fp` 之檢測只經 `getFpOut` 且先於截圖與錄製;比對用本次截圖之緩衝區;`ckPic`／`ckPics`／`waitPics` 之選項於入口取一次快照(`getCkPicOpt`);OpenCV 初始化共用同一次等待、`cv.Mat` 一律釋放、讀圖一律 8 位元 RGB;外部程式只經 `execBin`(時限、固定訊息);`recScp` 於 Ctrl+C 後等輸出收完;鍵名錯誤帶 `E_ARG`;`getSettings` 只把不存在當成沒有設定 | `test/unit-getFpOut.test.mjs`,`test/unit-fileIo.test.mjs`,`test/unit-ckPicSnapshot.test.mjs`,`test/unit-compareImage.test.mjs`,`test/unit-execBin.test.mjs`,`test/unit-recScpGuard.test.mjs`,`test/unit-recScpChunks.test.mjs`,`test/unit-getSettings.test.mjs`,`test/unit-keySyntax.test.mjs`,`test/unit-readmeApi.test.mjs` |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## 分冊索引
@@ -30,6 +32,7 @@
 |---|---|---|
 | `rulebook.md`(本檔) | 總說明、依條之〈索引〉、外部執行檔與入口接線、非 Windows 之拒絕 | 〈索引〉、R01～R04、R15 |
 | `rulebook_input.md` | opt 與腳本數值、名稱與路徑及腳本內容、檔案讀寫與錄製解析 | R10、R13、R14 |
+| `rulebook_exec.md` | 寫檔目標之檢測、外部程式之時限與失敗訊息、選項快照、影像比對與記憶體、設定檔 | R16 |
 | `rulebook_test.md` | 事件同步、負載執行器、瀏覽器、預設全套不做之事、夾具與清理、改動範圍 → 測試檔、環境變數、前置、變異驗證 | R05～R09、R11、R12、〈改動範圍 → 測試檔對照〉、〈測試環境變數〉、〈需真實桌面之測試之前置〉、〈變異驗證〉 |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)

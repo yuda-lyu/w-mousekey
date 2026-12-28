@@ -26,7 +26,7 @@ describe('opt值之檢測與轉換', function () {
     let picDir = path.join(dir, 'pic')
     let tmpDir = path.join(dir, 'tmp')
     let fpScreen = path.join(dir, 'screen.png')
-    let orig = { screenSave: sc.screenSave, mouseClick: mk.mouseClick, mouseDrag: mk.mouseDrag, calcSimilarityAndDraw: compare.calcSimilarityAndDraw }
+    let orig = { screen: sc.screen, screenSave: sc.screenSave, mouseClick: mk.mouseClick, mouseDrag: mk.mouseDrag, calcSimilarityAndDraw: compare.calcSimilarityAndDraw }
     let screenPresent = null //400x240灰底, 目標圖(80x80)左上角於(120,70), 故中心為(160,110)
     let screenAbsent = null //同底, 只有另一張不同之圖
     let frames = []
@@ -59,6 +59,7 @@ describe('opt值之檢測與轉換', function () {
             }
             return img
         }
+        sc.screen = async () => screenPresent //screenAndDrawCircle之截圖
         mk.mouseClick = async (x, y) => {
             clicks.push([x, y])
         }
@@ -68,6 +69,7 @@ describe('opt值之檢測與轉換', function () {
     })
 
     after(function () {
+        sc.screen = orig.screen
         sc.screenSave = orig.screenSave
         mk.mouseClick = orig.mouseClick
         mk.mouseDrag = orig.mouseDrag
@@ -579,6 +581,13 @@ describe('opt值之檢測與轉換', function () {
                     //spec V5
                     assert.strictEqual(shots[0][order.indexOf(key)], defs[key], `${key}=${tag(v)}`)
                 }
+                //spec: x、y為非負整數(下限0), width、height為正整數(下限1)
+                let min = (key === 'x' || key === 'y') ? 0 : 1
+                for (let v of [min, String(min)]) {
+                    clear()
+                    await ckPic('target', base({ [key]: v, withClick: false }))
+                    assert.strictEqual(shots[0][order.indexOf(key)], min, `${key}=${tag(v)}`)
+                }
                 //整數鍵之無效另含非整數、非安全整數、負數(width、height另含0)
                 let bad = [...badNum.filter((v) => v !== null && v !== undefined), 1.5, '1.5', -1, '-1', '9007199254740993', 2 ** 60]
                 if (key === 'width' || key === 'height') {
@@ -794,7 +803,7 @@ describe('opt值之檢測與轉換', function () {
             await assert.rejects(() => waitPics('target', 'abc'), { message: 'invalid opt: must be a readable object' })
         })
 
-        it('轉傳給ckPic之fdTar、modeCompare(waitPics、ckPics): 給了而無效即拒絕(ckPic之訊息原樣), 不截圖不點擊; waitPics於第1輪即拋出', async function () {
+        it('轉傳給ckPic之fdTar、modeCompare(waitPics、ckPics): 給了而無效即拒絕(訊息同ckPic), 不截圖不點擊; waitPics於第1輪之前即拒絕, 不發任何事件(numMax為0者亦拒絕)', async function () {
             let cwd = process.cwd()
             //工作目錄設為夾具根: 其下之./pic內有目標圖, 無效之fdTar若改用預設夾即會比對並點擊(修前之行為)
             process.chdir(dir)
@@ -804,9 +813,10 @@ describe('opt值之檢測與轉換', function () {
                     ['fdTar', '', 'invalid opt.fdTar: must be a non-empty string'],
                 ]) {
                     let rec = makeRecorder()
-                    //spec 主控裁示(第906項): 轉傳opt之入口隨ckPic一致(V8由下游檢測)
+                    //spec: ckPic之選項於入口檢測並取快照, 不合者於第1輪之前即拒絕
                     await assert.rejects(() => waitPics('target', opt({ [key]: v, withClick: true, onTrace: rec.onTrace })), { message }, `waitPics ${key}`)
-                    assert.deepStrictEqual(rec.events.map((e) => e.type), ['round', 'error'], `waitPics ${key}`)
+                    await assert.rejects(() => waitPics('target', opt({ [key]: v, numMax: 0, onTrace: rec.onTrace })), { message }, `waitPics ${key} numMax=0`)
+                    assert.deepStrictEqual(rec.events, [], `waitPics ${key}`)
                     await assert.rejects(() => ckPics('target', base({ [key]: v })), { message }, `ckPics ${key}`)
                 }
                 assert.deepStrictEqual([shots, clicks, drags], [[], [], []])

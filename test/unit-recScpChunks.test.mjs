@@ -32,10 +32,10 @@ describe('recScp之錄製輸出解析(串流切分)', function () {
 
     //run, 以計畫(各段文字與其前之等待毫秒)跑子行程, 回傳{ r, steps }(steps為寫出之腳本檔內容, 失敗時為null)
     let seq = 0
-    let run = (plan) => {
+    let run = (plan, end = {}) => {
         seq += 1
         let fp = path.join(dir, `rec-${seq}.json`)
-        let r = cp.spawnSync(process.execPath, [path.join(toolsDir, 'recScpChunksChild.mjs'), fp, JSON.stringify(plan)], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
+        let r = cp.spawnSync(process.execPath, [path.join(toolsDir, 'recScpChunksChild.mjs'), fp, JSON.stringify(plan), JSON.stringify(end)], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
         let steps = fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, 'utf8')).steps : null
         return { r, steps }
     }
@@ -101,6 +101,38 @@ describe('recScp之錄製輸出解析(串流切分)', function () {
         let { r, steps } = run([{ text: 'Click 10 20\\Click 30 40\\' }])
         assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
         assert.deepStrictEqual(xy(steps), [[10, 20], [30, 40]])
+    })
+
+    it('最後一次點擊於Ctrl+C前一刻才輸出(終止錄製行程後才讀到): 等其輸出收完才寫檔, 該筆不遺失', function () {
+        let { r, steps } = run([{ text: 'Click 10 20\\\n' }], { late: 'Click 30 40\\\n' })
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(xy(steps), [[10, 20], [30, 40]])
+    })
+
+    it('錄製行程終止後遲遲不結束: 至多等2秒即照已收到者寫檔並結束; 其間再按Ctrl+C不重複處理', function () {
+        let t0 = Date.now()
+        let { r, steps } = run([{ text: 'Click 10 20\\\n' }], { late: 'Click 30 40\\\n', noClose: true, sigints: 3 })
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(xy(steps), [[10, 20], [30, 40]])
+        assert.ok(Date.now() - t0 >= 1950, '未發出close者須等到上限')
+        assert.strictEqual(r.stdout.match(/^stopping recording/gm).length, 1, r.stdout)
+        assert.strictEqual(r.stdout.match(/^\[child\] killed/gm).length, 1, r.stdout)
+    })
+
+    it('錄製行程結束即寫檔, 不等到上限; 所設之上限為2000毫秒', function () {
+        //holdTimer: 上限不會觸發, 故只能由錄製行程之結束接續
+        let { r, steps } = run([{ text: 'Click 10 20\\\n' }], { holdTimer: true })
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(xy(steps), [[10, 20]])
+        assert.deepStrictEqual(r.stdout.match(/^\[child\] timer \d+/gm), ['[child] timer 2000'])
+    })
+
+    it('錄製行程之錯誤輸出: 只以固定詞彙提示一次, 不含其內容; 錄製照常', function () {
+        let { r, steps } = run([{ text: 'C:\\SECRET99\\zrecord.ahk (3) : ==> error', err: true }, { text: 'Click 10 20\\\n' }, { text: 'SECRET99 again', err: true }])
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(xy(steps), [[10, 20]])
+        assert.strictEqual(r.stderr.trim(), 'recScp: the recording process reported an error')
+        assert.ok(!r.stdout.includes('SECRET99'), r.stdout)
     })
 
     it('間隔delay為收到該次點擊之時刻差: 同一次讀取之第二筆約0, 被切成兩次讀取者以後半到達之時刻計', function () {

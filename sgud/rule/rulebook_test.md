@@ -131,6 +131,13 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `src/getNames.mjs`,`src/ckPic.mjs`／`src/ckPics.mjs`／`src/waitPics.mjs` 之名稱檢測,`src/recScp.mjs` 之入口檢測與錄製行程錯誤處理,`src/runScp.mjs` 之腳本元素檢測(R13),`src/ckPic.mjs` 之不存在訊息與 `src/keySyntax.mjs` 之主鍵白名單(R13 規則 4、9) | `unit-nameGuard`,`unit-recScpGuard`,`unit-runScpTrace`,`unit-optValues`,`unit-keySyntax`,`unit-waitPicsTrace`,`unit-inputGuard`;`recScp` 另跑 `api-ensureBins`(接線案不得留下未處理之 rejection;R13 相依之測試) |
 | `src/mousekey.mjs`,`src/screen.mjs` 之 `init`／`count`／`amount`／座標／送出內容,`src/ensureBins.mjs`,`src/ckPic.mjs` 之建夾 | `unit-inputGuard`(R10,不需桌面,`--lock`)＋`api-ensureBins` |
 | `src/screen.mjs`(暫存圖、存圖),`src/compare.mjs`(讀寫圖、`drawBorderColor`),`src/runScp.mjs`(讀檔、解析、`onTrace`),`src/waitPics.mjs`(`timeDelay`、`onTrace`),`src/recScp.mjs`／`src/recParser.mjs`,`src/mousekey.mjs` 之 `button`(R14) | `unit-fileIo`,`unit-recParser`,`unit-recScpChunks`,`unit-optRead`,`unit-optValues`,`unit-inputGuard`,`unit-recScpGuard`,`unit-runScpTrace`,`unit-waitPicsTrace`(皆不需桌面,`--lock`);`screen.mjs` 另跑 `api-ensureBins`(接線) |
+| `src/getFpOut.mjs`,`src/screen.mjs`／`src/compare.mjs`／`src/recScp.mjs` 之 `fp`(R16 規則 1、2) | `unit-getFpOut`,`unit-fileIo`,`unit-recScpGuard`,`unit-notWindows`(皆不需桌面,`--lock`) |
+| `src/getCkPicOpt.mjs`,`src/ckPic.mjs`／`src/ckPics.mjs`／`src/waitPics.mjs` 之選項與檢查次序(R16 規則 3～5) | `unit-ckPicSnapshot`,`unit-optValues`,`unit-optRead`,`unit-nameGuard`,`unit-inputGuard`,`unit-waitPicsTrace`,`unit-ckPic`(替身段) |
+| `src/compare.mjs` 之讀圖、初始化、影像記憶體(R16 規則 6～8),`sharp`、`@techstark/opencv-js` 升版 | `unit-compareImage`,`unit-compare`,`unit-optValues`,`unit-fileIo` |
+| `src/execBin.mjs`,`src/mousekey.mjs` 之動作、`src/keySyntax.mjs` 之錯誤(R16 規則 9、11) | `unit-execBin`,`unit-keySyntax`,`unit-inputGuard`,`api-ensureBins`;`mouseDrag` 等另以替身桌面跑 `unit-mousekey` |
+| `src/recScp.mjs` 之結束流程(R16 規則 10) | `unit-recScpChunks`,`unit-recScpGuard`,`unit-optValues` |
+| `src/getSettings.mjs`,`src/parseJson5.mjs`(R16 規則 12) | `unit-getSettings`,`unit-fileIo`,`unit-runScpTrace` |
+| 新增或移除匯出、JSDoc 首句、README 之 API 表(R16 規則 13) | `unit-readmeApi` |
 | `test/tools/rmTree.mjs`,測試之清理 | R12 盤點指令＋全套 |
 | `test/tools/dirLink.mjs` | `unit-inputGuard`(R11;主機＋沙箱各一次) |
 | `src/mousekey.mjs`,`src/screen.mjs`,`src/recScp.mjs`,`src/WMousekey.mjs` | 上列 + `unit-screen`(截圖,無視窗)+ `unit-keySyntax`;`unit-mousekey`,`unit-runScp`,`unit-ckPic`(實機段),`unit-waitPics`需可見Chrome與真實滑鼠,預設略過(R09),只在 `WMOUSEKEY_REAL_CHROME=1` 時跑,本機有人使用時不開;跑時須工作階段未鎖定、未中斷且使用者未在操作該畫面,視窗縮小可(須使用者端已設登錄),且測試開始前 200 秒起至結束,使用者不得操作遠端桌面(Windows 前景鎖 `HKCU\Control Panel\Desktop\ForegroundLockTimeout`=200000 ms:最後一次使用者輸入後 200 秒內,背景啟動之有頭 Chrome 無法取得前景、被當時之前景視窗遮住;超過則可,最大化之 VS Code 亦無妨)(見〈需真實桌面之測試之前置〉),一律`--lock-exclusive` |

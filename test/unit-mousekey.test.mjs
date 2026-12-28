@@ -2,7 +2,7 @@ import assert from 'assert'
 import path from 'path'
 import fs from 'fs'
 import mk from '../src/mousekey.mjs'
-import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText, waitTyped, waitSelectAll, focusInputByPhysicalClick } from './tools/helper.mjs'
+import { testDir, fileUrl, checkAhk, checkScreen, assertDesktopVisible, skipUnlessRealChrome, launchBrowser, ensureImages, waitPageReady, waitTargetOnScreen, waitText, waitTyped, waitSelectAll, countEvents, waitEvents, focusInputByPhysicalClick } from './tools/helper.mjs'
 import { setBinEnv } from './tools/binEnv.mjs'
 import { rmTree } from './tools/rmTree.mjs'
 
@@ -81,12 +81,45 @@ describe('mousekey', function () {
         rmTree(tmpDir)
     })
 
-    it('mouseDrag: 拖曳不拋錯', async function () {
-        let center = await page.evaluate(() => ({
-            x: Math.round(window.screenX + window.outerWidth / 2),
-            y: Math.round(window.screenY + window.outerHeight / 2),
-        }))
-        await mk.mouseDrag(center.x - 25, center.y - 25, center.x + 25, center.y + 25)
+    it('mouseDrag: 於起點按下、按住移到終點、於終點放開', async function () {
+        if (!screenOk) this.skip()
+
+        await page.goto(fileUrl('test_mousekey.html'))
+        await waitPageReady(page)
+
+        let tmpDir = path.join(testDir, '_tmp_mk')
+        fs.mkdirSync(tmpDir, { recursive: true })
+
+        //以目標圖於桌面截圖與頁面內之位置換算桌面座標與視窗內座標; 起點與終點取其右方之空白處
+        let match = await waitTargetOnScreen(path.join(tmpDir, 'screen.png'))
+        let rect = await page.evaluate(() => {
+            let r = document.querySelector('#btn1').getBoundingClientRect()
+            return { x: r.left, y: r.top }
+        })
+        let p1 = [120, 10]
+        let p2 = [220, 60]
+        let nEv = await page.evaluate(() => window.__mkEv.length)
+        let nUp = await countEvents(page, 'mouseup')
+
+        await mk.mouseDrag(match.x + p1[0], match.y + p1[1], match.x + p2[0], match.y + p2[1])
+        await waitEvents(page, 'mouseup', nUp + 1)
+
+        //spec: mouseDrag於(x1,y1)按下, 移到(x2,y2)後放開(其後另於終點點一次以結束拖曳, 不在此斷言); 桌面座標換算容許1像素
+        let evs = (await page.evaluate((n) => window.__mkEv.slice(n), nEv)).filter((e) => e.type.startsWith('mouse'))
+        evs = evs.slice(evs.findIndex((e) => e.type === 'mousedown'))
+        evs = evs.slice(0, evs.findIndex((e) => e.type === 'mouseup') + 1)
+        let near = (e, p) => Math.abs(e.x - rect.x - p[0]) <= 1 && Math.abs(e.y - rect.y - p[1]) <= 1
+        let text = JSON.stringify(evs)
+        assert.ok(evs.length >= 3, `預期按下、移動、放開, 實際${text}`)
+        let [down, ...moves] = evs
+        let up = moves.pop()
+        assert.deepStrictEqual([down.type, up.type, down.button, up.button], ['mousedown', 'mouseup', 0, 0])
+        assert.ok(moves.every((e) => e.type === 'mousemove'), text)
+        assert.ok(near(down, p1), `按下處應為起點: ${text}`)
+        assert.ok(near(moves[moves.length - 1], p2), `移動應到終點: ${text}`)
+        assert.ok(near(up, p2), `放開處應為終點: ${text}`)
+
+        rmTree(tmpDir)
     })
 
     it('mouseDblClick: 雙擊圖片觸發dblclick事件', async function () {
