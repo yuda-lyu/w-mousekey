@@ -2,19 +2,28 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-12-28(mk1764;規則 R16).各功能之現況見下列各節,各節標題之日期為該功能最近一次變更;歷輪紀錄見〈驗證紀錄〉所列之檔.
+最近更新:2026-12-29(mk1842;規則 R17).各功能之現況見下列各節,各節標題之日期為該功能最近一次變更;歷輪紀錄見〈驗證紀錄〉所列之檔.
+
+## 錄製之間隔、輪詢之等待、名稱長度與第三方套件之錯誤(規則R17,mk1842,2026-12-29;晚於 1.0.126)
+
+| 項目 | 現況 | 規則 | 測試 |
+| --- | --- | --- | --- |
+| `recScp` 寫出之 `delay` | 為該次點擊到下一次點擊之間隔,最後一步為 `0`,重播時各次點擊之間隔同錄製時;開始錄製到第一次點擊之時間不寫入.以往錄製之檔不自動轉換(手動修正見 README) | R17-1 | `unit-recScpChunks` |
+| `waitPics` 之等待 | 只在尚有下一輪時等待並發 `wait`;最後一輪失敗即 `giveUp` 並回傳 `false` | R17-2 | `unit-waitPicsTrace`,`unit-optRead` |
+| 圖檔名稱之長度 | `ckPic`、`waitPics`、`ckPics` 之名稱至多 247 字元(衍生之 `{name}.all.png` 以 255 為限),逾者於入口拒絕 | R17-3 | `unit-nameGuard` |
+| 圖檔、比對、截圖套件之錯誤 | `compare`、`screen` 皆經 `src/callWithMsg.mjs` 改為固定訊息之 `Error`,系統錯誤碼留於 `code`;使用端注入之函數拋錯者原樣拋出 | R17-4 | `unit-compareImage`,`unit-fileIo` |
 
 ## 寫檔目標、外部程式、選項快照與影像比對(規則R16,mk1764,2026-12-28;晚於 1.0.125)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| 寫檔目標之檢測 | `screenFullSave`、`screenSave`、`calcSimilarityAndDraw`、`screenAndDrawCircle`、`recScp` 皆經 `src/getFpOut.mjs`,先於截圖、讀圖、取得執行檔與錄製 | R16-1 | `unit-getFpOut`,`unit-fileIo`,`unit-recScpGuard` |
+| 寫檔目標之檢測 | `screenFullSave`、`screenSave`、`calcSimilarityAndDraw`、`screenAndDrawCircle`、`recScp` 皆經 `src/getFpOut.mjs`,先於截圖、讀圖、取得執行檔與錄製;保留裝置名、尾端點或空白等名稱只於 Windows 拒絕 | R16-1 | `unit-getFpOut`,`unit-fileIo`,`unit-recScpGuard` |
 | `screenAndDrawCircle` | 於記憶體畫完才寫入一次,失敗時既有檔不變 | R16-2 | `unit-fileIo` |
 | `ckPic` 之並行 | 比對用本次截圖之緩衝區,同名之並行呼叫各自點到自己區域內之位置;`all.png`、`det.png` 只供查看;目標圖不存在者不建立 `fdTmp` | R16-3、R16-5 | `unit-ckPicSnapshot` |
-| 選項快照 | `ckPic`、`ckPics`、`waitPics`、`compare` 之三個函數皆於入口讀完選項,其後改動 `opt` 或工作目錄皆不影響本次;`waitPics`、`ckPics` 之無效選項於第 1 輪之前拒絕 | R16-4 | `unit-ckPicSnapshot`,`unit-optRead`,`unit-optValues`,`unit-compareImage` |
+| 選項快照 | `ckPic`、`ckPics`、`waitPics`、`compare` 之三個函數皆於入口讀完選項(每鍵一次,`debug`、`funLog` 最後讀),`compare` 之輸入圖路徑亦於入口解析為絕對路徑,其後改動 `opt` 或工作目錄皆不影響本次;`waitPics`、`ckPics` 之無效選項於第 1 輪之前拒絕 | R16-4 | `unit-ckPicSnapshot`,`unit-optRead`,`unit-optValues`,`unit-compareImage` |
 | OpenCV | 並行之首次呼叫共用同一次初始化;`cv.Mat` 不論成敗皆釋放 | R16-6、R16-8 | `unit-compareImage` |
 | 讀圖 | 一律 8 位元三通道 RGB 並核對長度;另收圖檔內容之 `Uint8Array` | R16-7 | `unit-compareImage` |
-| 外部程式 | AutoHotkey 之各動作與 Windows 截圖經 `src/execBin.mjs`:時限 60 秒加每單位 100 毫秒,失敗為固定訊息之 `Error`,逾時之 `code` 為 `TIMEOUT` | R16-9 | `unit-execBin`,`unit-fileIo` |
+| 外部程式 | AutoHotkey 之各動作與 Windows 截圖經 `src/execBin.mjs`:時限 60 秒加每單位 100 毫秒(以計時器之上限為限),失敗為固定訊息之 `Error`,逾時之 `code` 為 `TIMEOUT` | R16-9 | `unit-execBin`,`unit-fileIo` |
 | `recScp` 之結束 | Ctrl+C 後等錄製行程之輸出收完(至多 2 秒)才寫檔;錯誤輸出只提示一次固定詞彙 | R16-10 | `unit-recScpChunks` |
 | 鍵名錯誤 | `code` 為 `E_ARG`,訊息不變 | R16-11 | `unit-keySyntax`,`unit-execBin` |
 | `getSettings` | 只有檔案不存在才回 `{}`,其餘失敗拋固定訊息 | R16-12 | `unit-getSettings` |
@@ -32,7 +41,7 @@
 | 讀檔與解析之錯誤 | `runScp` 讀檔／JSON5 解析、`compare`／`screen` 讀圖為固定詞彙加 `code`(解析失敗附數字行列號,不含內容);`getSettings` 同(R16-12) | R14-1 | `unit-fileIo` |
 | `drawBorderColor` | 無效(非字串、空字串、無法解析)取 `'#f00'`,debug 時警告,`calcSimilarityAndDraw` 與 `screenAndDrawCircle` 共用 `getDrawColor` | R14-5 | `unit-optValues`(+3 案) |
 | `button` 之 `null` | `mouseClick`／`mouseDblClick`／`mouseDrag` 取 `'left'`(其餘帶預設之位置參數已逐一查,無須改) | R14-6 | `unit-inputGuard` |
-| `recScp` 之輸出解析 | 抽為內部純函數 `src/recParser.mjs`(跨 chunk 保留尾段、只收 `Click <整數> <整數>`、畸形略過並於 stderr 報數量);修正一 chunk 含兩次點擊而第二段以換行起首、一次點擊被切成兩個 chunk 之遺失與「格式不符得 0 而照記」;`delay` 基準不變 | R14-7 | `unit-recParser`(9 案),`unit-recScpChunks`(7 案) |
+| `recScp` 之輸出解析 | 抽為內部純函數 `src/recParser.mjs`(跨 chunk 保留尾段、只收 `Click <整數> <整數>`、畸形略過並於 stderr 報數量);修正一 chunk 含兩次點擊而第二段以換行起首、一次點擊被切成兩個 chunk 之遺失與「格式不符得 0 而照記」;`delay` 見 R17-1 | R14-7 | `unit-recParser`,`unit-recScpChunks` |
 | `trim`、`isobj` | `keySyntax` 改 wsemi `trim`、`runScp` 改 `isPlainObj`;對拍 0 差異 | R13-4、R13-5 | `unit-keySyntax`,`unit-fileIo` |
 | 文件 | README〈Breaking changes〉增〈檔案讀寫之錯誤訊息、暫存截圖與錄製解析〉並補 `ensureBins`、`button`、`drawBorderColor`、`onTrace` 之變更;`runScp`、`waitPics` 之 JSDoc 補固定詞彙與只收自有之 `onTrace`(README API 表之說明欄取 JSDoc 首句,未變) | — | — |
 
@@ -40,7 +49,7 @@
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| `ckPic` 之 `name` | 入口 `chkPath(name,'name',{segment:true})`,先於 opt 之讀取、截圖與寫檔;`'../x'`、`'a/b'`、`'C:x'`、保留裝置名、尾端點或空白、控制字元、`''`、非字串皆拒 | R13-1 | `unit-nameGuard` |
+| `ckPic` 之 `name` | 入口 `chkPicName(name,'name')`(單一路徑段;長度見 R17-3),先於 opt 之讀取、截圖與寫檔;`'../x'`、`'a/b'`、`'C:x'`、保留裝置名、尾端點或空白、控制字元、`''`、非字串皆拒 | R13-1 | `unit-nameGuard` |
 | `waitPics`／`ckPics` 之 `names` | 內部 `src/getNames.mjs`(不對外匯出):字串或非空陣列,逐元素單一路徑段,取快照;非陣列於入口拒絕(原於輪詢中空轉約 90 秒);`[null]`、`[]`、稀疏陣列、存取器、已撤銷之 Proxy 皆拒 | R13-1 | `unit-nameGuard` |
 | `recScp(fp)` | 入口檢測見 R16-1;`spawn` 同步拋錯、`'error'`、`'exit'`(Ctrl+C 前)以固定詞彙 reject、移除 `SIGINT` 監聽、不寫檔 | R13-2、R13-3、R16-1 | `unit-recScpGuard`(替身執行檔／子行程),`unit-optValues`(寫檔失敗離開碼),`api-ensureBins`(接線案之 `startRec` 接住替身行程被終止後之 reject) |
 | `keySyntax` | 自有屬性查表(`constructor`、`__proto__`、`toString` 等不再當合法鍵)、空段拒收、訊息固定詞彙;**未知多字元主鍵包 `{name}` 前限 `^[A-Za-z0-9_]+$`(mk1179)**,單一字元主鍵不受影響;修飾鍵單獨作為主鍵、`Scroll_Lock` 轉為 AutoHotkey 鍵名,`^`、`!`、`#`、`{`、`}` 置於大括號內(2026-12-28) | R13-4 | `unit-keySyntax` |
@@ -79,7 +88,7 @@
 | 預設 `npm test` | 有頭啟動 0、安裝版瀏覽器啟動 0、實體滑鼠鍵盤輸入 0、外連 0(受管瀏覽器已安裝時);瀏覽器只啟動 headless shell 2 次(`unit-compare`、R07-6) | R09 | 手動(`launchGuard.mjs`) |
 | 實機測試開關 | `WMOUSEKEY_REAL_CHROME=1` 才跑 `unit-mousekey`(8 案)、`unit-runScp`(1)、`unit-waitPics`(1)、`unit-ckPic` 實機段(2),共 12 案,否則 pending 並印原因;`launchBrowser()` 未啟用即拒絕 | R09 | `unit-pwWiring`(R07-7,9),`unit-pwOnly`(R07-4) |
 | 改走 headless shell | `unit-compare`(4 案)經 `launchHeadlessBrowser()`,取得依 R08;執行產物寫 `test/_tmp/compare/` | R07,R08,R09 | `unit-compare`,`unit-pwWiring`(R07-8),`unit-pwInstall`(PI-7c) |
-| 替身 | `unit-ckPic` 替身段(3 案,截圖與滑鼠以替身);`fakeDesktop.mjs` 走 headless shell 並自設開關 | R09 | `unit-ckPic` |
+| 替身 | `unit-ckPic` 替身段(3 案,截圖與滑鼠以替身);`fakeDesktop.mjs` 走 headless shell 並自設開關;取代 `cp.execFile` 之測試檔併用 `test/tools/denyBins.mjs`,改以其他函數啟動外部程式時即拋錯(晚於 1.0.126) | R09 | `unit-ckPic`,`unit-execBin`,`unit-fileIo` |
 | 外連 | 測試中之 `npm pack` 帶 `--no-update-notifier` | R09 | `unit-npmPack`,`unit-binManifest` |
 | 已知 | `test/imgs/` 內舊的三個產物檔(`screenshot.png`、`cropped_b.png`、`cropped_c.png`)已不再被測試寫入或讀取,2026-12-04 依主控裁示刪除;`unit-screen`、`api-ensureBins` 仍會實際截桌面圖與執行 AutoHotkey 之無輸入腳本(無視窗) | — | — |
 | 實機路徑本輪驗證 | 以替身桌面 12 案過;開關開啟之真實啟動以攔截器擋下確認指向安裝版有頭 Chrome;**真實桌面未重跑**(本機有人使用) | R05,R09 | 手動 |
@@ -108,7 +117,7 @@
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| `waitPics` | 加選用`opt.onTrace`(事件`round/check/wait/found/giveUp/error`,JSDoc與README已列);未傳回調時行為不變 | R05 | `unit-waitPicsTrace`(輪次、等待間隔以假時鐘驗證、五種回調、事件契約)9案 |
+| `waitPics` | 加選用`opt.onTrace`(事件`round/check/wait/found/giveUp/error`,JSDoc與README已列);未傳回調時行為不變 | R05 | `unit-waitPicsTrace`(輪次、等待間隔以假時鐘驗證、五種回調、事件契約) |
 | `runScp` | 加第2參數`opt`(選用)與`opt.onTrace`(事件`empty/start/step/stepWait/repeatWait/repeat/error/finish`);`runScp(inputFile)`呼叫不變 | R05 | `unit-runScpTrace`(步間/重複延時以假時鐘驗證、錯誤路徑、無限重複、五種回調、事件契約)10案 |
 | `ckPics` | 不加`onTrace`(固定1500ms停頓非輪詢,無測試) | R05 | — |
 | 4個需真實桌面之測試檔 | 12項盤點項目(9案+2輔助站點+1 B類案,約30處固定延時)全改條件同步(`helper.mjs`之`waitPageReady/waitTargetOnScreen/waitTyped/waitSelectAll/waitText/waitEvents/focusInputByPhysicalClick`,`launchBrowser`注入事件紀錄器);`unit-waitPics`補點擊送達斷言.**真實桌面已實跑**(2026-10-30,`--lock-exclusive`,使用者未操作):新測試12 passing(約12 s),全套`npm test` 91 passing(19 s);2026-10-29舊版快照9案落空之原因為使用者當時正在操作VS Code、Windows前景鎖使Chrome無法到前景(見規則帳本〈需真實桌面之測試之前置〉) | R05 | `unit-mousekey`,`unit-runScp`,`unit-ckPic`,`unit-waitPics`(`--lock-exclusive`) |
@@ -135,27 +144,23 @@
 
 ## 驗證紀錄
 
-- 歷輪紀錄(只搬移、未改寫;需要某輪之細節時以代號或日期 Grep,不必整份讀入):`sgud/state/state_rounds_20261228.md`(2026-12-14～12-15 三輪)、`sgud/state/state_rounds_20261222.md`(更早之 6 段).
+- 歷輪紀錄(只搬移、未改寫;需要某輪之細節時以代號或日期 Grep,不必整份讀入):`sgud/state/state_rounds_20261229.md`(2026-12-28 兩輪)、`sgud/state/state_rounds_20261228.md`(2026-12-14～12-15 三輪)、`sgud/state/state_rounds_20261222.md`(更早之 6 段).
 
-- 2026-12-28(主控驗收補修;規則 R13-4、R16-4):相對之 `fdTar`、`fdTmp` 於入口解析為絕對路徑;修飾鍵單獨作為主鍵、`Scroll_Lock` 與 `^`、`!`、`#`、`{`、`}` 轉為 AutoHotkey 之正確寫法.
-  - 全套(`npm test`,測試鎖):366 passing／12 pending／0 failing(54 秒);逐項改回 5 項皆轉紅.
-  - `getFpOut` 之判定對實際寫入:三個種子、隨機路徑 1,760 組,0 不符.
-
-- 2026-12-28(mk1764;規則 R16;`version` 未動;主機,非沙箱;未提交):
-  - 外審 15 條:13 條成立並修正(12 處),2 條(灰階等圖之解碼,兩件各提一次)之現象不成立而仍加防護;另完成同名截圖互相覆蓋、錄製收尾、外部程式之錯誤輸出與時間上限.
-  - 全套(`npm test`,測試鎖):363 passing／12 pending／0 failing(50 秒);12 pending 為需桌面之案(R09),名單為 `unit-mousekey` 8、`unit-ckPic` 2、`unit-runScp` 1、`unit-waitPics` 1.
-  - 修前紅(改前之 `src/` 配最終測試,11 檔):132 passing／42 failing;綠者為行為保持案與色彩模式案.逐項改回 24 項,每項至少一案轉紅.
-  - 對拍(離線):254 案(含 12 案拒絕、19 次動作)新舊 0 差異;植入 3 個差異恰驗出 3 筆.
-  - 變異(主控之機械變異工具,改動行抽 300 項,19 檔):294 殺／6 存活／0 逾時;存活者 1 項補案後轉被殺,5 項等價.
+- 2026-12-29(mk1842;規則 R17、R16-4、R16-9;`version` 未動;主機,非沙箱):
+  - 外審 7 條皆重現:修 6 條,1 條(其他平台之名稱檢核)為文件未寫明平台,只改文件;另將 `compare`、`screen` 之第三方套件錯誤改為固定訊息.
+  - 全套(定稿碼)389 passing／12 pending／0 failing;pending 為實機測試(R09 之開關未開),與前一輪相同.
+  - 受影響之 8 個測試檔對改前之 `src`:100 passing／30 failing(其中 2 案為同檔前案所連帶);22 項修正逐一改回,每項至少一案轉紅.
+  - 對拍(離線):139 案(含 61 案拒絕)新舊 1 處不同,即刻意修正之 `waitPics` 全部失敗之事件序列;植入 3 個差異皆驗出.
+  - 機械變異(改動行 270 項)判殺 251、逾時 0;存活 19 項中 5 項補案後判殺,14 項等價(以自訂變異之對照組與哨兵驗證).
   - eslint:本輪改動 0 錯誤;readme-lint、private-guard、eol-check 通過.
-  - 不涉及之項目:以 AutoHotkey 送出輸入與真實桌面案(照既有條件略過);`unit-screen`、`api-ensureBins` 只於全套中照既有條件執行(截圖,以及只含結束指令或語法錯誤之自建腳本);`dist/`、`docs/` 未重建.
+  - 未做:以 AutoHotkey 實際錄製與重播(以替身之時鐘與輸出串流驗證);`dist/`、`docs/` 未重建.
 
 - 真實執行(L5):本機鏡像供檔,快取路徑含中文,`mousekey.sendString('')`經真AutoHotkey成功,`screen.screenFullSave`得真PNG,快取內`AutoHotkey64.exe`可執行.
 
 ## 已知缺口與待辦
 
 - 非 Windows 時,執行類函數於下載與寫檔之前以 `operating system is not windows` 拒絕;`import` 與 `ensureBins` 不受限(規則 R15,`test/unit-notWindows.test.mjs`,2026-12-23).
-- 錯誤訊息皆為固定詞彙,不回顯給定值、路徑與外部程式之輸出(規則 R13-9、R14-1、R14-2、R16);進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
+- 錯誤訊息皆為固定詞彙,不回顯給定值、路徑與外部程式之輸出(規則 R13-9、R14-1、R14-2、R16、R17-4);進度輸出 `console.log` 仍回顯名稱(非錯誤訊息).
 - M9(`recScp` 之 `spawn` 改 `execCliSession`)未做:須實跑 AutoHotkey 驗證(R10);mk1168 已於 `recScp` 本身補 `spawn` 之 `'error'`／`'exit'` 處理(規則 R13-3),不依賴 `execCliSession`.
 - `src/action.mjs`:自首次上傳起即為「待開發」佔位(函式本體只 `console.log('待開發')`,原設計之本體整段註解掉;`src/WMousekey.mjs` 匯入並匯出為 `action`).規則帳本與本檔皆未列為未完成功能,故不依帳本判為預期功能,亦未刪(死碼處置:只提出,mk1168、mk1179 盤點皆只報告).
 

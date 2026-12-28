@@ -110,18 +110,54 @@ describe('waitPics - onTrace', function () {
         assert.deepStrictEqual(clicks, [[160, 110]], '只在成功之輪點擊一次')
     })
 
-    it('全部輪數皆失敗: 每輪(含最後一輪)失敗後皆wait, 末了giveUp並回傳false, 不點擊', async function () {
+    it('全部輪數皆失敗: 輪與輪之間各wait一次, 最後一輪失敗即giveUp並回傳false(其後無下一輪, 不等待), 不點擊', async function () {
         frames = [screenAbsent]
         let rec = makeRecorder()
         let r = await waitPics('target', { ...optBase(), numMax: 3, onTrace: rec.onTrace })
 
-        //spec: 若都失敗則須於嘗試完全部次數才能結束(回傳false)
+        //spec: 若都失敗則須於嘗試完全部次數才能結束(回傳false); 等待只在尚有下一輪時
         assert.strictEqual(r, false)
-        assert.deepStrictEqual(rec.types(), ['round', 'check', 'wait', 'round', 'check', 'wait', 'round', 'check', 'wait', 'giveUp'])
+        assert.deepStrictEqual(rec.types(), ['round', 'check', 'wait', 'round', 'check', 'wait', 'round', 'check', 'giveUp'])
         assert.deepStrictEqual(rec.events.filter((e) => e.type === 'round').map((e) => e.i), [1, 2, 3])
-        assert.deepStrictEqual({ ...rec.events[9] }, { type: 'giveUp', numMax: 3 })
+        assert.deepStrictEqual(rec.events.filter((e) => e.type === 'wait').map((e) => e.i), [1, 2])
+        assert.deepStrictEqual({ ...rec.events[8] }, { type: 'giveUp', numMax: 3 })
         assert.strictEqual(nShot, 3)
         assert.deepStrictEqual(clicks, [])
+    })
+
+    it('最後一輪失敗後不經任何計時即回傳false: 假時鐘不推進亦完成(numMax為1、為2之第2輪); 未給onTrace者同', async function () {
+        frames = [screenAbsent]
+
+        //確認影像比對(opencv)已載入, 假時鐘期間不得首次載入
+        await waitPics('target', { ...optBase(), numMax: 1 })
+
+        //settle, 等pm完成; 以真實之事件迴圈輪次為上限(懸置者回'pending'), 假時鐘不推進
+        let settle = (pm) => Promise.race([pm, (async () => {
+            let t = performance.now()
+            while (performance.now() - t < 5000) {
+                await flush()
+            }
+            return 'pending'
+        })()])
+
+        mock.timers.enable({ apis: ['setTimeout'] })
+        try {
+            let rec = makeRecorder()
+            assert.strictEqual(await settle(waitPics('target', { ...optBase(), numMax: 1, timeDelay: 5000, onTrace: rec.onTrace })), false)
+            assert.deepStrictEqual(rec.types(), ['round', 'check', 'giveUp'])
+            assert.strictEqual(await settle(waitPics('target', { ...optBase(), numMax: 1, timeDelay: 5000 })), false)
+
+            let rec2 = makeRecorder()
+            let pm = waitPics('target', { ...optBase(), numMax: 2, timeDelay: 5000, onTrace: rec2.onTrace })
+            await rec2.wait((e) => e.type === 'wait')
+            await flush()
+            mock.timers.tick(5000)
+            assert.strictEqual(await settle(pm), false)
+            assert.deepStrictEqual(rec2.types(), ['round', 'check', 'wait', 'round', 'check', 'giveUp'])
+        }
+        finally {
+            mock.timers.reset()
+        }
     })
 
     it('多張圖: 同輪依序辨識, 任一成功即結束並回報成功之圖名, 之後的圖不再辨識', async function () {

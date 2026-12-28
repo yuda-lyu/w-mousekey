@@ -91,12 +91,12 @@ describe('waitPics與runScp之opt讀取', function () {
 
     describe('waitPics', function () {
 
-        //waitDelay, 以假時鐘跑一輪失敗之waitPics, 回傳該輪結束前實際用於等待之timeDelay(由'wait'事件取得)
+        //waitDelay, 以假時鐘跑兩輪皆失敗之waitPics, 回傳兩輪之間實際用於等待之timeDelay(由'wait'事件取得)
         let waitDelay = async (v) => {
             let rec = makeRecorder()
             mock.timers.enable({ apis: ['setTimeout'] })
             try {
-                let pm = waitPics('target', optBase({ timeDelay: v, onTrace: rec.onTrace }))
+                let pm = waitPics('target', optBase({ numMax: 2, timeDelay: v, onTrace: rec.onTrace }))
                 await rec.wait((e) => e.type === 'wait')
                 await flush()
                 mock.timers.runAll()
@@ -164,7 +164,7 @@ describe('waitPics與runScp之opt讀取', function () {
             let rec = makeRecorder()
             mock.timers.enable({ apis: ['setTimeout'] })
             try {
-                let pm = waitPics('target', withGetter({ onTrace: rec.onTrace }, 'timeDelay', () => {
+                let pm = waitPics('target', withGetter({ numMax: 2, onTrace: rec.onTrace }, 'timeDelay', () => {
                     throw new Error('getter timeDelay')
                 }))
                 await rec.wait((e) => e.type === 'wait')
@@ -186,7 +186,7 @@ describe('waitPics與runScp之opt讀取', function () {
             //自有者照常(前提: 回調確實會收到事件)
             let own = makeRecorder()
             await withProtoOnTrace(inherited.onTrace, () => waitPics('target', optBase({ onTrace: own.onTrace })))
-            assert.deepStrictEqual(own.types(), ['round', 'check', 'wait', 'giveUp'])
+            assert.deepStrictEqual(own.types(), ['round', 'check', 'giveUp'])
             assert.deepStrictEqual(inherited.events, [], '自有者存在時繼承者亦不被呼叫')
         })
 

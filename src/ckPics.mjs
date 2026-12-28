@@ -12,7 +12,7 @@ import ckPic from './ckPic.mjs'
  *
  * names須為單一非空字串或非空陣列，且每個名稱皆為單一路徑段(同ckPic之name)；names與opt皆於入口檢測並取快照(給了而無效即拒絕，先於任何截圖)，其後呼叫端改動names或opt不影響本次呼叫
  *
- * @param {String|Array} names 輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，必須參數，無效即拒絕
+ * @param {String|Array} names 輸入圖檔名稱(不含副檔名，檔案為{fdTar}/{name}.png)字串或字串陣列，非空，每個名稱皆為單一路徑段之非空字串，至多247字元，必須參數，無效即拒絕
  * @param {Object} [opt={}] 輸入設定物件，各鍵同ckPic，預設{}
  * @returns {Promise} 回傳Promise，resolve回傳布林，true代表有一張圖辨識成功，false代表皆未辨識成功；ckPic之錯誤原樣向外拋出
  */

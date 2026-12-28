@@ -8,6 +8,7 @@ import { mock } from 'node:test'
 import mk from '../src/mousekey.mjs'
 import sc from '../src/screen.mjs'
 import { setBinEnv, toolsDir } from './tools/binEnv.mjs'
+import { denyBins } from './tools/denyBins.mjs'
 import { replayMouseScript } from './tools/ahkReplay.mjs'
 
 //呼叫AutoHotkey與截圖程式: 時間上限(隨內容長度增加, 至少60秒)、失敗之固定訊息(不帶外部程式之輸出與路徑; dspec〈診斷輸出與遮罩〉D2)、滑鼠動作之引數與次序
@@ -18,15 +19,18 @@ describe('外部程式之呼叫(滑鼠鍵盤、截圖)', function () {
     let origExecFile = cp.execFile
     let realSetTimeout = globalThis.setTimeout
     let restoreBin = null
+    let restoreDeny = null
     let calls = [] //每次啟動之{ prog, args }
     let children = [] //真實子行程(不結束之node替身)
     let end = null //假行程之結束方式: (child) => void
 
     before(function () {
         restoreBin = setBinEnv('execBinTest')
+        restoreDeny = denyBins()
     })
 
     after(function () {
+        if (restoreDeny) restoreDeny()
         if (restoreBin) restoreBin()
     })
 
@@ -78,7 +82,8 @@ describe('外部程式之呼叫(滑鼠鍵盤、截圖)', function () {
                 }, (err) => {
                     settled = err
                 })
-                while (children.length === 0) { //取得執行檔後才啟動; 未啟動即拒絕者由mocha之單案逾時現形
+                let started = () => children.length > 0 || settled !== null
+                while (!started()) { //取得執行檔後才啟動; 未啟動即結束者由其後之斷言現形
                     await new Promise((resolve) => setImmediate(resolve))
                 }
                 mock.timers.tick(limit - 1)
@@ -99,7 +104,7 @@ describe('外部程式之呼叫(滑鼠鍵盤、截圖)', function () {
             })
         }
 
-        it('各動作之上限: 隨點擊次數、捲動格數、字元數增加; 拖曳、組合鍵與截圖為60秒', async function () {
+        it('各動作之上限: 隨點擊次數、捲動格數、字元數增加, 至多2147483647毫秒(計時器之上限; 逾此者不得成為不限時); 拖曳、組合鍵與截圖為60秒', async function () {
             if (process.platform !== 'win32') {
                 this.skip()
             }
@@ -124,6 +129,9 @@ describe('外部程式之呼叫(滑鼠鍵盤、截圖)', function () {
                     string: () => mk.sendString('中'.repeat(2000)),
                     number: () => mk.sendString(12345),
                     combo: () => mk.sendCombo('ctrl+shift+t'),
+                    //60000+100n: 21474236字元為2147483600, 再多一個字元即逾計時器之上限
+                    stringBelow: () => mk.sendString('a'.repeat(21474236)),
+                    stringAbove: () => mk.sendString('a'.repeat(21474237)),
                 })) {
                     calls = []
                     ms = []
@@ -150,6 +158,8 @@ describe('外部程式之呼叫(滑鼠鍵盤、截圖)', function () {
                 string: [260000],
                 number: [60500],
                 combo: [60000],
+                stringBelow: [2147483600],
+                stringAbove: [2147483647],
                 screen: [60000],
             })
         })

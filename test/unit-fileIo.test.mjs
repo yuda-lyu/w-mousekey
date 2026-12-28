@@ -12,6 +12,7 @@ import compare from '../src/compare.mjs'
 import runScp from '../src/runScp.mjs'
 import { testDir, imgsDir, ensureImages } from './tools/helper.mjs'
 import { setBinEnv, toolsDir } from './tools/binEnv.mjs'
+import { denyBins } from './tools/denyBins.mjs'
 import { openDirLinks } from './tools/dirLink.mjs'
 import { rmTree } from './tools/rmTree.mjs'
 
@@ -31,6 +32,7 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
     let fpStub = path.join(dir, 'stub.png') //截圖exe替身複製之圖(40x20)
     let stubPng = null
     let restoreBin = null
+    let restoreDeny = null
     let origExecFile = null
     let origMouseClick = null
     let stubMode = 'png'
@@ -53,6 +55,7 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
         stubPng = await sharp({ create: { width: 40, height: 20, channels: 3, background: { r: 10, g: 120, b: 230 } } }).png().toBuffer()
         fs.writeFileSync(fpStub, stubPng)
         restoreBin = setBinEnv('fileIoBin') //本機鏡像, 不連網
+        restoreDeny = denyBins()
         origExecFile = cp.execFile
         origMouseClick = mk.mouseClick
         //替身: 記錄後改以node執行stubShot.mjs(依stubMode決定寫圖與否、離開碼), 不動桌面
@@ -77,6 +80,7 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
         cp.execFile = origExecFile
         syncBuiltinESMExports()
         mk.mouseClick = origMouseClick
+        if (restoreDeny) restoreDeny()
         if (restoreBin) restoreBin()
         rmTree(dir)
         try {
@@ -168,6 +172,122 @@ describe('檔案讀寫之失敗詞彙與暫存圖', function () {
             }
             assert.notStrictEqual(o1, o2, '同行程連續兩次截圖不得撞名')
             assert.deepStrictEqual(tmpShots(), was)
+        })
+    })
+
+    describe('截圖之裁切與截圖來源之失敗', function () {
+        let CROP = 'screen: failed to crop the screenshot'
+
+        it('區域超出螢幕、區域無效、截圖不是圖檔: screen與screenSave皆以固定詞彙拒絕, 不含圖檔套件之原生訊息與所給之值; 不寫檔, 不留暫存圖', async function () {
+            if (!isWin) {
+                this.skip() //非Windows不經截圖exe之替身
+            }
+            let was = tmpShots()
+            let fp = path.join(fdSecret, 'crop.png')
+            let check = async (label, x, y, width, height) => {
+                for (let [name, run] of [
+                    ['screen', () => sc.screen(x, y, width, height)],
+                    ['screenSave', () => sc.screenSave(x, y, width, height, fp)],
+                ]) {
+                    let err = await errOf(run)
+                    assert.ok(err instanceof Error, `${label}/${name}`)
+                    assert.strictEqual(err.message, CROP, `${label}/${name}`)
+                    assert.strictEqual(err.code, undefined, `${label}/${name}`)
+                    assert.ok(!JSON.stringify([err.stack, err]).includes(SECRET), `${label}/${name}`)
+                }
+            }
+            //夾具: 替身之截圖為40x20
+            await check('寬超出', 31, 0, 10, 20)
+            await check('高超出', 0, 11, 40, 10)
+            await check('左上角為負', -1, 0, 10, 10)
+            await check('左上角非數字', SECRET, 0, 10, 10)
+            await check('寬為0', 0, 0, 0, 10)
+            await check('未給高', 0, 0, 10, undefined)
+            fs.writeFileSync(fpStub, SECRET)
+            try {
+                await check('截圖不是圖檔', 0, 0, 10, 10)
+            }
+            finally {
+                fs.writeFileSync(fpStub, stubPng)
+            }
+            assert.strictEqual(fs.existsSync(fp), false)
+            assert.deepStrictEqual(tmpShots(), was)
+
+            //恰等於螢幕邊界者照常(正向對照)
+            let buf = await sc.screen(30, 10, 10, 10)
+            let m = await sharp(buf).metadata()
+            assert.deepStrictEqual([m.format, m.width, m.height], ['png', 10, 10])
+        })
+
+        it('裁切之原生錯誤帶系統錯誤碼者保留code', async function () {
+            if (!isWin) {
+                this.skip()
+            }
+            let orig = sharp.prototype.toBuffer
+            sharp.prototype.toBuffer = async () => {
+                throw Object.assign(new Error(SECRET), { code: 'ENOMEM' })
+            }
+            try {
+                for (let run of [() => sc.screen(0, 0, 10, 10), () => sc.screenSave(0, 0, 10, 10, path.join(fdSecret, 'crop.png'))]) {
+                    let err = await errOf(run)
+                    assert.deepStrictEqual([err && err.message, err && err.code], [CROP, 'ENOMEM'])
+                }
+            }
+            finally {
+                sharp.prototype.toBuffer = orig
+            }
+        })
+
+        //runChild, 於子行程以替身為截圖來源, 回傳{ r, args }(各函數之結果, 替身收到之引數)
+        let runChild = (source, mode, fd) => {
+            let r = cp.spawnSync(process.execPath, [path.join(toolsDir, 'screenStubChild.mjs'), source, mode, fpStub, fd], { windowsHide: true, encoding: 'utf8', timeout: 60000 })
+            assert.strictEqual(r.status, 0, r.stderr)
+            return JSON.parse(r.stdout.trim().split('\n').pop())
+        }
+
+        it('非Windows之截圖套件失敗: 四個截圖函數皆以固定詞彙拒絕並保留系統錯誤碼code, 不含原生訊息; 成功者為該圖', function () {
+            let fd = path.join(dir, 'other')
+            fs.mkdirSync(fd)
+            let names = ['screenFull', 'screen', 'screenFullSave', 'screenSave']
+            let bad = runChild('other', 'fail', fd)
+            for (let name of names) {
+                assert.deepStrictEqual(bad.r[name], { isError: true, message: 'screen: failed to take the screenshot', code: 'ENOENT', same: false }, name)
+            }
+            assert.deepStrictEqual(fs.readdirSync(fd), [])
+            let good = runChild('other', 'png', fd)
+            assert.deepStrictEqual(good.args, names.map(() => [{ format: 'png' }]))
+            assert.deepStrictEqual(good.r, { screenFull: { size: [40, 20] }, screen: { size: [10, 5] }, screenFullSave: { size: [40, 20] }, screenSave: { size: [10, 5] } })
+            assert.deepStrictEqual(fs.readdirSync(fd).sort(), ['full.png', 'part.png'])
+        })
+
+        it('以init注入之截圖函數拋錯: 使用端自己之錯誤原樣向外拋出', function () {
+            let fd = path.join(dir, 'inject')
+            fs.mkdirSync(fd)
+            let { r } = runChild('inject', 'fail', fd)
+            for (let [name, v] of Object.entries(r)) {
+                assert.deepStrictEqual(v, { isError: true, message: 'SECRET99 native message', code: 'ENOENT', same: true }, name)
+            }
+            assert.strictEqual(Object.keys(r).length, 4)
+            assert.deepStrictEqual(fs.readdirSync(fd), [])
+        })
+
+        it('截圖來源給出空內容(截圖套件、注入之函數皆然): 四個截圖函數皆拒絕, 不寫檔', function () {
+            let fd = path.join(dir, 'empty')
+            fs.mkdirSync(fd)
+            fs.writeFileSync(fpStub, '')
+            try {
+                for (let source of ['other', 'inject']) {
+                    let { r } = runChild(source, 'png', fd)
+                    assert.strictEqual(Object.keys(r).length, 4)
+                    for (let [name, v] of Object.entries(r)) {
+                        assert.deepStrictEqual(v, { isError: true, message: 'can not get the screenshot', same: false }, `${source}/${name}`)
+                    }
+                }
+            }
+            finally {
+                fs.writeFileSync(fpStub, stubPng)
+            }
+            assert.deepStrictEqual(fs.readdirSync(fd), [])
         })
     })
 

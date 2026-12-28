@@ -310,28 +310,30 @@ describe('compare - 讀圖、初始化與影像記憶體', function () {
             let none = path.join(dir, 'none.png')
             for (let [k, fn] of [['calcSimilarity', (...a) => compare.calcSimilarity(...a)], ['calcSimilarityAndDraw', (t, s, n) => compare.calcSimilarityAndDraw(t, s, n, fpOut)]]) {
                 await fail(`${k}: 目標圖不存在`, () => fn(none, img, 1), /^compare: failed to read the image file$/, 1)
-                await fail(`${k}: 目標圖不是圖檔`, () => fn(path.join(dir, 'mem-bad.png'), img, 1), /./, 1)
+                await fail(`${k}: 目標圖不是圖檔`, () => fn(path.join(dir, 'mem-bad.png'), img, 1), /^compare: failed to decode the image as 8-bit RGB$/, 1)
                 await fail(`${k}: 縮放後過小`, () => fn(tar, img, 0.3), /檢測尺寸過小/, 3)
                 await fail(`${k}: 縮放後大於畫面圖`, () => fn(tar, img, 10), />截圖尺寸/, 3)
             }
         })
 
         it('核心運算、繪製與存檔拋錯', async function () {
-            for (let [op, k, made] of [
-                ['resize', 'gray', 3],
-                ['cvtColor', 'gray', 4],
-                ['matchTemplate', 'gray', 6],
-                ['matchTemplate', 'color', 4],
-                ['minMaxLoc', 'draw', 6],
-                ['rectangle', 'draw', 6],
-                ['circle', 'circle', 1],
+            let MATCH = /^compare: failed to match the images$/
+            let DRAW = /^compare: failed to draw on the image$/
+            for (let [op, k, made, message] of [
+                ['resize', 'gray', 3, MATCH],
+                ['cvtColor', 'gray', 4, MATCH],
+                ['matchTemplate', 'gray', 6, MATCH],
+                ['matchTemplate', 'color', 4, MATCH],
+                ['minMaxLoc', 'draw', 6, MATCH],
+                ['rectangle', 'draw', 6, DRAW],
+                ['circle', 'circle', 1, DRAW],
             ]) {
                 let orig = cvModule[op]
                 cvModule[op] = () => {
                     throw new Error(`stub ${op}`)
                 }
                 try {
-                    await fail(`${k}: ${op}`, calls[k], new RegExp(`^stub ${op}$`), made)
+                    await fail(`${k}: ${op}`, calls[k], message, made)
                 }
                 finally {
                     cvModule[op] = orig
@@ -359,7 +361,42 @@ describe('compare - 讀圖、初始化與影像記憶體', function () {
         it('useToGray無效而opt.debug為true: 以funLog警告並取預設false, 訊息不含所給之值', async function () {
             let msgs = []
             await compare.calcSimilarity(await crop(rgbColor), await png(rgbColor), 1, { useToGray: 'SECRET99', debug: true, funLog: (m) => msgs.push(m) })
-            assert.deepEqual(msgs, ['[w-mousekey compare] invalid opt.useToGray: must be a boolean, using default false'])
+            assert.deepEqual(msgs, ['[w-mousekey calcSimilarity] invalid opt.useToGray: must be a boolean, using default false'])
+        })
+
+        it('calcSimilarityAndDraw之useToGray無效: 警告只一則, 以該函數為前綴(同其餘各鍵; 不以內部之讀取處為名)', async function () {
+            //同一函數同一鍵之警告於整個行程只發一次, 故各案各用一個他處未用之函數與鍵
+            let msgs = []
+            await compare.calcSimilarityAndDraw(await crop(rgbColor), await png(rgbColor), 1, path.join(dir, 'opt-warn.png'), { useToGray: 'SECRET99', debug: true, funLog: (...a) => msgs.push(a) })
+            assert.deepEqual(msgs, [[
+                '[w-mousekey calcSimilarityAndDraw] invalid opt.useToGray: must be a boolean, using default false',
+                { fn: 'w-mousekey calcSimilarityAndDraw', reason: 'invalid', key: 'useToGray' },
+            ]])
+        })
+
+        it('各函數之鍵依序各讀一次, 其後才讀debug與funLog', async function () {
+            let tar = await crop(rgbColor)
+            let img = await png(rgbColor)
+            let fp = path.join(dir, 'opt-order.png')
+            for (let [name, keys, run] of [
+                ['calcSimilarity', ['useToGray'], (opt) => compare.calcSimilarity(tar, img, 1, opt)],
+                ['calcSimilarityAndDraw', ['drawBorderWidth', 'drawBorderColor', 'useToGray'], (opt) => compare.calcSimilarityAndDraw(tar, img, 1, fp, opt)],
+                ['screenAndDrawCircle', ['drawCircleRadius', 'drawBorderWidth', 'drawBorderColor'], (opt) => compare.screenAndDrawCircle(0, 0, W, H, 10, 10, fp, opt)],
+            ]) {
+                let order = []
+                let spy = (o) => new Proxy(o, {
+                    getOwnPropertyDescriptor(t, k) {
+                        order.push(k)
+                        return Reflect.getOwnPropertyDescriptor(t, k)
+                    },
+                })
+                //spec V11: 每鍵只讀一次(檢測之值即使用之值), debug與funLog於全部業務鍵之後
+                await run(spy({}))
+                assert.deepEqual(order, [...keys, 'debug'], name)
+                order = []
+                await run(spy({ drawBorderWidth: 1, drawBorderColor: '#0f0', drawCircleRadius: 3, useToGray: true, debug: true, funLog: () => {} }))
+                assert.deepEqual(order, [...keys, 'debug', 'funLog'], name)
+            }
         })
 
         it('呼叫後立即改動opt(改值、刪鍵、補鍵)不影響本次: useToGray、drawBorderWidth、drawBorderColor、drawCircleRadius', async function () {
@@ -401,6 +438,176 @@ describe('compare - 讀圖、初始化與影像記憶體', function () {
                 delete opt.drawCircleRadius
                 await pm
                 assert.ok(fs.readFileSync(fpA).equals(fs.readFileSync(fpB)), name)
+            }
+        })
+
+        it('框線與圓之像素即為drawBorderColor之紅、綠、藍(三者相異且皆非0), 未給者為紅色; 框線與圓以外之像素不變', async function () {
+            let tar = await crop(rgbColor)
+            let img = await png(rgbColor)
+            let fp = path.join(dir, 'opt-color.png')
+            //pixel, 輸出圖於(x,y)之[r,g,b]
+            let pixel = async (x, y) => {
+                let { data, info } = await sharp(fs.readFileSync(fp)).raw().toBuffer({ resolveWithObject: true })
+                assert.deepEqual([info.width, info.height, info.channels], [W, H, 3])
+                let i = (y * W + x) * 3
+                return [...data.subarray(i, i + 3)]
+            }
+            let orig = (x, y) => [...rgbColor.subarray((y * W + x) * 3, (y * W + x) * 3 + 3)]
+            for (let [opt, want] of [
+                [{ drawBorderColor: 'rgb(10, 120, 230)' }, [10, 120, 230]],
+                [{}, [255, 0, 0]],
+            ]) {
+                opt = { ...opt, drawBorderWidth: 1, drawCircleRadius: 8 }
+                await compare.calcSimilarityAndDraw(tar, img, 1, fp, opt)
+                assert.deepEqual([await pixel(TX, TY), await pixel(TX + TW, TY + TH)], [want, want], '框線之兩角')
+                assert.deepEqual(await pixel(TX + 3, TY + 3), orig(TX + 3, TY + 3), '框內')
+                await compare.screenAndDrawCircle(0, 0, W, H, 30, 20, fp, opt)
+                assert.deepEqual([await pixel(38, 20), await pixel(30, 12)], [want, want], '圓之右端與上端')
+                assert.deepEqual(await pixel(30, 20), orig(30, 20), '圓心')
+            }
+        })
+    })
+
+    describe('圖檔之相對路徑', function () {
+
+        it('以呼叫當下之工作目錄為準: 呼叫後工作目錄即改變, 仍讀呼叫時所指之圖(改變後之工作目錄有同名而不同內容之圖、或沒有該圖); 目標圖與畫面圖皆然', async function () {
+            let cwd = process.cwd()
+            let fds = ['relA', 'relB', 'relC'].map((name) => path.join(dir, name))
+            for (let fd of fds) {
+                fs.mkdirSync(fd)
+            }
+            let [fdA, fdB, fdC] = fds
+            let cut = (left) => raw(rgbColor, 3).extract({ left, top: 3, width: TW, height: TH }).png().toBuffer()
+            fs.writeFileSync(path.join(fdA, 'tar.png'), await cut(8))
+            fs.writeFileSync(path.join(fdA, 'img.png'), await png(rgbColor))
+            fs.writeFileSync(path.join(fdB, 'tar.png'), await cut(30))
+            fs.writeFileSync(path.join(fdB, 'img.png'), await raw(rgbColor, 3).flop().png().toBuffer())
+
+            let abs = (fd) => compare.calcSimilarity(path.join(fd, 'tar.png'), path.join(fd, 'img.png'), 1)
+            let want = await abs(fdA)
+            let other = await abs(fdB)
+            assert.deepEqual([want.x, want.y], [8, 3], '夾具前提')
+            assert.notDeepEqual([other.x, other.y], [8, 3], '夾具前提')
+
+            let fpOut = path.join(dir, 'rel-out.png')
+            try {
+                for (let [name, run] of [
+                    ['calcSimilarity', (t, s) => compare.calcSimilarity(t, s, 1)],
+                    ['calcSimilarityAndDraw', async (t, s) => {
+                        let { fp, ...r } = await compare.calcSimilarityAndDraw(t, s, 1, fpOut)
+                        assert.equal(fp, fpOut)
+                        return r
+                    }],
+                ]) {
+                    for (let fd of [fdB, fdC]) {
+                        for (let [t, s] of [['tar.png', 'img.png'], ['./tar.png', path.join(fdA, 'img.png')], [path.join(fdA, 'tar.png'), '../relA/img.png']]) {
+                            process.chdir(fdA)
+                            let pm = run(t, s)
+                            process.chdir(fd)
+                            assert.deepEqual(await pm, want, `${name}: ${path.basename(fd)}, ${path.isAbsolute(t) ? '' : t} ${path.isAbsolute(s) ? '' : s}`)
+                        }
+                    }
+                }
+            }
+            finally {
+                process.chdir(cwd)
+            }
+        })
+    })
+
+    describe('失敗之訊息為固定詞彙: 不含圖檔套件與OpenCV之原生訊息、所給之值與路徑', function () {
+        let tar = null
+        let img = null
+        let fpOut = path.join(dir, 'msg-out.png')
+        let DECODE = 'compare: failed to decode the image as 8-bit RGB'
+        let MATCH = 'compare: failed to match the images'
+        let DRAW = 'compare: failed to draw on the image'
+        let WRITE = 'compare: failed to write the image file'
+
+        before(async function () {
+            tar = await crop(rgbColor)
+            img = await png(rgbColor)
+        })
+
+        //check, run須以固定訊息之Error拒絕, code同所給
+        let check = async (label, run, message, code = undefined) => {
+            let err = await errOf(run)
+            assert.ok(err instanceof Error, `${label}: 須以Error拒絕`)
+            assert.deepEqual([err.message, err.code], [message, code], label)
+            assert.ok(!JSON.stringify([err.stack, err]).includes('SECRET99'), label)
+        }
+
+        it('圖檔無法解碼(不是圖檔、空檔、只有前半): 路徑與內容、目標圖與畫面圖皆然', async function () {
+            for (let [label, b] of [['不是圖檔', Buffer.from('SECRET99')], ['空檔', Buffer.alloc(0)], ['只有前半', img.subarray(0, Math.floor(img.length / 2))]]) {
+                let fp = await save('SECRET99.png', b)
+                for (let bad of [fp, b]) {
+                    await check(`${label}: 目標圖`, () => compare.calcSimilarity(bad, img, 1), DECODE)
+                    await check(`${label}: 畫面圖`, () => compare.calcSimilarityAndDraw(tar, bad, 1, fpOut), DECODE)
+                }
+            }
+            let shot0 = shot
+            shot = Buffer.from('SECRET99')
+            try {
+                await check('截圖', () => compare.screenAndDrawCircle(0, 0, W, H, 10, 10, fpOut), DECODE)
+            }
+            finally {
+                shot = shot0
+            }
+            assert.equal(fs.existsSync(fpOut), false)
+        })
+
+        it('縮放比例無效者以比對失敗拒絕, 圓心無效者以繪製失敗拒絕; 不寫檔', async function () {
+            for (let scale of [NaN, 'SECRET99', -1, undefined]) {
+                await check(`scale=${scale}`, () => compare.calcSimilarity(tar, img, scale), MATCH)
+                await check(`scale=${scale}`, () => compare.calcSimilarityAndDraw(tar, img, scale, fpOut), MATCH)
+            }
+            for (let v of ['SECRET99', {}]) {
+                await check(`px=${typeof v}`, () => compare.screenAndDrawCircle(0, 0, W, H, v, 10, fpOut), DRAW)
+                await check(`py=${typeof v}`, () => compare.screenAndDrawCircle(0, 0, W, H, 10, v, fpOut), DRAW)
+            }
+            assert.equal(fs.existsSync(fpOut), false)
+        })
+
+        it('原生錯誤帶系統錯誤碼者保留code, 其餘(含以數字、假值拋出者)無code; 編碼失敗同存檔失敗', async function () {
+            let orig = sharp.prototype.toBuffer
+            let run = () => compare.calcSimilarityAndDraw(tar, img, 1, fpOut)
+            for (let [thrown, code] of [
+                [Object.assign(new Error('SECRET99'), { code: 'ENOMEM' }), 'ENOMEM'],
+                [new Error('SECRET99'), undefined],
+                [undefined, undefined],
+                [0, undefined],
+                ['SECRET99', undefined],
+            ]) {
+                for (let [n, message] of [[1, DECODE], [3, WRITE]]) { //第1、2次為解碼兩張圖, 第3次為編碼
+                    let i = 0
+                    sharp.prototype.toBuffer = async function (...a) {
+                        i += 1
+                        if (i === n) {
+                            throw thrown
+                        }
+                        return orig.apply(this, a)
+                    }
+                    try {
+                        await check(`第${n}次, ${typeof thrown}`, run, message, code)
+                    }
+                    finally {
+                        sharp.prototype.toBuffer = orig
+                    }
+                }
+            }
+            for (let [op, message] of [['resize', MATCH], ['matchTemplate', MATCH], ['minMaxLoc', MATCH], ['rectangle', DRAW]]) {
+                for (let thrown of [5243544, 0, new Error('SECRET99')]) {
+                    let origOp = cvModule[op]
+                    cvModule[op] = () => {
+                        throw thrown
+                    }
+                    try {
+                        await check(`${op}, ${typeof thrown}`, run, message)
+                    }
+                    finally {
+                        cvModule[op] = origOp
+                    }
+                }
             }
         })
     })

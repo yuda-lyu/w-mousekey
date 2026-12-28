@@ -1,9 +1,9 @@
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import chkPath from 'wsemi/src/chkPath.mjs'
 import fsIsFile from 'wsemi/src/fsIsFile.mjs'
 import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
 import fsCreateFolder from 'wsemi/src/fsCreateFolder.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
+import chkPicName from './chkPicName.mjs'
 import getCkPicOpt, { CKPIC_KEYS } from './getCkPicOpt.mjs'
 import mk from './mousekey.mjs'
 import sc from './screen.mjs'
@@ -24,11 +24,11 @@ let getCenter = (r) => {
  *
  * 整數與實數類收數字字串並使用轉換後之值；布林類只收true、false。各鍵皆決定是否送出滑鼠動作、動作落在何處或寫入何處，給了而無效即拒絕(未給、null、undefined取預設)：是否動作(threshold、withClick、withDrag)、比對之對象與方式(fdTar、modeCompare)、動作位置(x、y、width、height、dx、dy、dx1、dy1、dx2、dy2)、寫入目標(fdTmp)。opt須為一般物件且只讀其自有屬性，非一般物件即拒絕。拒絕之訊息不含給定值(含資料夾或圖檔不存在之拒絕：固定為`invalid opt.fdTar: must be an existing folder`、`invalid name: must be the name of an existing png file in opt.fdTar`，不回顯路徑與名稱)
  *
- * name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與<>:"|?*、尾端非點或空白、不為Windows保留裝置名)，否則拒絕，先於opt之讀取、截圖與寫檔
+ * name與路徑組成{fdTar}/{name}.png、{fdTmp}/{name}.all.png與{fdTmp}/{name}.det.png，故name須為單一路徑段(檔名，不含路徑分隔字元、不為'.'與'..'、不含控制字元與<>:"|?*、尾端非點或空白、不為Windows保留裝置名)且至多247字元(衍生之檔名不逾255字元)，否則拒絕，先於opt之讀取、建立fdTmp、截圖與寫檔
  *
  * 比對使用本次截圖之內容；{name}.all.png(截圖)與{name}.det.png(標示圖)只供查看，同名之並行呼叫各自比對與點擊，檔案以後寫者為準。目標圖不存在者於建立fdTmp與截圖之前即拒絕
  *
- * @param {String} name 輸入圖檔名稱(不含副檔名)字串，單一路徑段之非空字串，必須參數，無效即拒絕
+ * @param {String} name 輸入圖檔名稱(不含副檔名)字串，單一路徑段之非空字串，至多247字元，必須參數，無效即拒絕
  * @param {Object} [opt={}] 輸入設定物件，預設{}
  * @param {String} [opt.fdTar='./pic'] 輸入目標圖所在資料夾字串，非空、非純空白且不含NUL之字串，預設'./pic'，給了而無效即拒絕(資料夾不存在亦拒絕)
  * @param {String} [opt.fdTmp='./_tmp'] 輸入截圖與標示圖寫入之資料夾字串(寫入目標)，非空、非純空白且不含NUL之字串，預設'./_tmp'，給了而無效即拒絕
@@ -46,8 +46,8 @@ let getCenter = (r) => {
 let ckPic = async(name, opt = {}) => {
     let b = false
 
-    //name, 組成{fdTar}/{name}.png與{fdTmp}/{name}.all.png等路徑之圖檔名稱: 須為單一路徑段(否則如'../x'可使產物寫到fdTmp之外), 先於opt之讀取與任何截圖、寫檔
-    let msgName = chkPath(name, 'name', { segment: true })
+    //name, 組成{fdTar}/{name}.png與{fdTmp}/{name}.all.png等路徑之圖檔名稱: 須為單一路徑段且衍生之檔名不過長, 先於opt之讀取與任何建夾、截圖、寫檔
+    let msgName = chkPicName(name, 'name')
     if (msgName) {
         throw new Error(msgName)
     }

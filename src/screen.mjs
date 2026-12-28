@@ -6,6 +6,7 @@ import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
 import fsWriteBufferAtomic from 'wsemi/src/fsWriteBufferAtomic.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
+import callWithMsg from './callWithMsg.mjs'
 import ensureBins from './ensureBins.mjs'
 import execBin from './execBin.mjs'
 import getFpOut from './getFpOut.mjs'
@@ -69,12 +70,7 @@ async function getScreenWin32() {
         await execBin('screen', 'screenshot process', fpExe, [fpOut])
 
         //read, 失敗改拋固定詞彙之錯誤(原生錯誤之訊息帶出路徑), 保留系統錯誤碼code
-        try {
-            img = fs.readFileSync(fpOut)
-        }
-        catch (err) {
-            chkFsResult({ error: err || 'read failed' }, 'screen: failed to read the screenshot file')
-        }
+        img = await callWithMsg('screen: failed to read the screenshot file', () => fs.readFileSync(fpOut))
 
     }
     finally {
@@ -92,7 +88,7 @@ async function getScreen() {
     let img
 
     if (_initialized && _externalScreenshot) {
-        //使用外部注入的截圖函數
+        //使用外部注入的截圖函數; 其拋錯為使用端自己之錯誤, 原樣向外拋出
         img = await _externalScreenshot()
     }
     else if (process.platform === 'win32') {
@@ -101,7 +97,7 @@ async function getScreen() {
     }
     else {
         //其他平台: 使用內建screenshot-desktop
-        img = await screenshot({ format: 'png' })
+        img = await callWithMsg('screen: failed to take the screenshot', () => screenshot({ format: 'png' }))
     }
 
     //check
@@ -111,6 +107,15 @@ async function getScreen() {
     }
 
     return img
+}
+
+//cutImage, 自截圖取出一個區域(PNG): 區域超出截圖或非有效之整數、截圖非可辨識之圖檔者以固定訊息拒絕(screen與screenSave共用)
+function cutImage(img, x, y, width, height) {
+    return callWithMsg('screen: failed to crop the screenshot', () => {
+        return sharp(img)
+            .extract({ left: x, top: y, width, height })
+            .toBuffer()
+    })
 }
 
 /**
@@ -135,19 +140,14 @@ async function screenFull() {
  * @param {Integer} y 輸入截取區域左上角Y非負整數
  * @param {Integer} width 輸入截取區域寬正整數
  * @param {Integer} height 輸入截取區域高正整數
- * @returns {Promise} 回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗、逾時或區域超出螢幕時reject
+ * @returns {Promise} 回傳Promise，resolve回傳PNG圖檔內容之Buffer；截圖失敗、逾時、區域超出螢幕或無效時reject，訊息為固定詞彙
  */
 async function screen(x, y, width, height) {
 
     //screenshot
     let img = await getScreen()
 
-    //cut
-    let buffer = await sharp(img)
-        .extract({ left: x, top: y, width, height })
-        .toBuffer()
-
-    return buffer
+    return await cutImage(img, x, y, width, height)
 }
 
 /**
@@ -182,7 +182,7 @@ async function screenFullSave(fp) {
  * @param {Integer} width 輸入截取區域寬正整數
  * @param {Integer} height 輸入截取區域高正整數
  * @param {String} fp 輸入寫入路徑字串，上層資料夾須已存在，已有同名檔者取代
- * @returns {Promise} 回傳Promise，resolve回傳該區域之PNG圖檔內容之Buffer；fp無效、截圖失敗、區域超出螢幕或寫檔失敗時reject，寫檔失敗之訊息不含路徑
+ * @returns {Promise} 回傳Promise，resolve回傳該區域之PNG圖檔內容之Buffer；fp無效、截圖失敗、區域超出螢幕或無效、寫檔失敗時reject，訊息為固定詞彙，不含路徑
  */
 async function screenSave(x, y, width, height, fp) {
 
@@ -193,9 +193,7 @@ async function screenSave(x, y, width, height, fp) {
     let img = await getScreen()
 
     //cut
-    let buffer = await sharp(img)
-        .extract({ left: x, top: y, width, height })
-        .toBuffer()
+    let buffer = await cutImage(img, x, y, width, height)
 
     //fsWriteBufferAtomic, 原子寫入(同screenFullSave)
     chkFsResult(fsWriteBufferAtomic(fpOut, buffer, { createParent: false }), MSG_WRITE)

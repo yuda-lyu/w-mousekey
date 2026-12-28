@@ -81,6 +81,7 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 4. 全庫 `.mjs`/`.js` 之 `headless: false`、字串之 `channel:` 只出現在 `launchBrowser` 之啟動行,無 `executablePath:`.
 5. 測試起 `npm` 一律帶 `--no-update-notifier`(npm 之每週更新檢查到期時會自行連 registry);執行期外部執行檔經本機鏡像(`setBinEnv`)或本機伺服器取得;受管瀏覽器之首次下載(R08)是唯一允許之外連,且只在尚未安裝時發生.
 6. 執行時產物(截圖、裁切圖)寫 `test/_tmp/`,不寫版控內之 `test/imgs/`.
+7. 以替身取代 `child_process.execFile` 而執行真實之 `src/mousekey.mjs`、`src/screen.mjs` 者,於 `before` 併用 `test/tools/denyBins.mjs` 之 `denyBins()`(`after` 還原):啟動方式若改為 `spawn` 或 `exec`,該替身即失效而啟動真正之 AutoHotkey 或截圖程式;`denyBins` 使此二者拋錯而該案轉紅(2026-12-29,機械變異時實際走到,由外掛之守門攔下).站點:`git grep -n "cp.execFile = " -- "test/*.test.mjs"` 之 `unit-execBin`、`unit-fileIo` 已套;`api-ensureBins` 同時取代 `spawn` 與 `execFile`,不需.
 **盤點指令**(可重跑):①`git grep -n --untracked -E "headless: *false|channel: *['\"]" -- test src toolg ":!test/unit-pwOnly.test.mjs"`(只應命中 `test/tools/helper.mjs` 之 `launchBrowser` 啟動行);②`git grep -n --untracked -E "launch(Headless)?Browser\(" -- test`(啟動入口之呼叫站點);③`git grep -n --untracked "npm pack" -- "test/*.test.mjs"`(各列之 spawn 指令須含 `--no-update-notifier`).
 **執行期驗證**(手動,改動啟動點、桌面輸入或測試取得方式時):`test/tools/launchGuard.mjs` 以 `NODE_OPTIONS=--import=<本檔 file:// 網址>`、`MK_LAUNCH_GUARD_LOG=<紀錄檔>` 包住全套;紀錄須只有 `load` 與 `browser`(headless shell)列,`block-*` 與 `browser-net` 皆為 0.驗外連時另以 `npm_config_cache` 指向空夾使 npm 之更新檢查到期(外層 `npm test` 本身之更新檢查不屬測試,故直接起 mocha).攔截器之限制:只涵蓋載入它的 node 行程(`unit-loadTrial` 之子 mocha 自行移除 `NODE_OPTIONS`,其夾具不啟動瀏覽器、不連網)與其啟動之 headless shell.
 **站點全集與判準**(2026-12-04):
@@ -135,6 +136,9 @@ rg -n "wpw\.(launchChromium|launchChromiumPersistent)\(" src test toolg   # 只�
 | `src/getCkPicOpt.mjs`,`src/ckPic.mjs`／`src/ckPics.mjs`／`src/waitPics.mjs` 之選項與檢查次序(R16 規則 3～5) | `unit-ckPicSnapshot`,`unit-optValues`,`unit-optRead`,`unit-nameGuard`,`unit-inputGuard`,`unit-waitPicsTrace`,`unit-ckPic`(替身段) |
 | `src/compare.mjs` 之讀圖、初始化、影像記憶體(R16 規則 6～8),`sharp`、`@techstark/opencv-js` 升版 | `unit-compareImage`,`unit-compare`,`unit-optValues`,`unit-fileIo` |
 | `src/execBin.mjs`,`src/mousekey.mjs` 之動作、`src/keySyntax.mjs` 之錯誤(R16 規則 9、11) | `unit-execBin`,`unit-keySyntax`,`unit-inputGuard`,`api-ensureBins`;`mouseDrag` 等另以替身桌面跑 `unit-mousekey` |
+| `src/recScp.mjs` 之 `delay` 與提示、`src/waitPics.mjs` 之等待(R17 規則 1、2) | `unit-recScpChunks`,`unit-recScpGuard`,`unit-runScpTrace`,`unit-waitPicsTrace`,`unit-optRead` |
+| `src/chkPicName.mjs`(R17 規則 3) | `unit-nameGuard`,`unit-ckPicSnapshot`,`unit-optValues` |
+| `src/callWithMsg.mjs`,`src/screen.mjs` 之截圖來源與裁切(R17 規則 4) | `unit-fileIo`,`unit-compareImage`,`unit-notWindows` |
 | `src/recScp.mjs` 之結束流程(R16 規則 10) | `unit-recScpChunks`,`unit-recScpGuard`,`unit-optValues` |
 | `src/getSettings.mjs`,`src/parseJson5.mjs`(R16 規則 12) | `unit-getSettings`,`unit-fileIo`,`unit-runScpTrace` |
 | 新增或移除匯出、JSDoc 首句、README 之 API 表(R16 規則 13) | `unit-readmeApi` |

@@ -180,6 +180,28 @@ describe('圖檔名稱之檢測(name、names)', function () {
             await assertRefused(() => ckPic('../x', base({ threshold: 'abc' })), `invalid name: ${SEG}`, 'name+opt')
         })
 
+        it('衍生之檔名({name}.all.png、{name}.det.png)逾255字元者於入口拒絕(名稱至多247字元), 目標圖存在者亦然: 先於opt之讀取, 不建立fdTmp、不截圖; 恰247字元者照常', async function () {
+            let fdNew = path.join(dir, 'tmpNew')
+            let nameOf = (n) => 'n'.repeat(n)
+            //目標圖之檔名為{name}.png, 至251字元皆可存在
+            for (let n of [247, 248, 251]) {
+                fs.copyFileSync(path.join(picDir, 'target.png'), path.join(picDir, `${nameOf(n)}.png`))
+            }
+            let tree = listTree(dir)
+            for (let n of [248, 251, 252, 300]) {
+                for (let opt of [base({ fdTmp: fdNew }), base({ fdTmp: fdNew, threshold: 'abc' })]) {
+                    let err = await ckPic(nameOf(n), opt).then(() => null, (e) => e)
+                    assert.ok(err instanceof Error, `${n}: 須拒絕`)
+                    assert.strictEqual(err.message, 'invalid name: file name too long', String(n))
+                }
+                assert.deepStrictEqual([shots, clicks], [[], []], String(n))
+                assert.deepStrictEqual(listTree(dir), tree, `${n}: 不得建立資料夾或寫檔`)
+            }
+            assert.strictEqual(await ckPic(nameOf(247), base({ fdTmp: fdNew })), true)
+            assert.deepStrictEqual(clicks, [[160, 110]])
+            assert.deepStrictEqual(fs.readdirSync(fdNew).sort(), [`${nameOf(247)}.all.png`, `${nameOf(247)}.det.png`])
+        })
+
         it('有效之單一路徑段名稱照舊可用(正向對照): 比對、點擊與產物寫入fdTmp', async function () {
             //含中文、空白與點號於中間之檔名(合法之單一路徑段)
             fs.copyFileSync(path.join(picDir, 'target.png'), path.join(picDir, '目標 圖.v2.png'))
@@ -270,6 +292,17 @@ describe('圖檔名稱之檢測(name、names)', function () {
                 }
                 //存取器元素不得被呼叫(檢測之值即使用之值: 存取器每次可回不同值)
                 assert.strictEqual(accessorReads, 0, '存取器元素不得被呼叫')
+            })
+
+            it('任一名稱逾247字元(衍生之檔名逾255字元)即拒絕, 含排在後面者: 先於任何輪次、截圖、寫檔與點擊', async function () {
+                let long = 'n'.repeat(248)
+                for (let [v, i] of [[long, 0], [[long], 0], [['target', long], 1]]) {
+                    let rec = makeRecorder()
+                    await assertRefused(() => run(v, rec.onTrace), `invalid names[${i}]: file name too long`, `${fn} names[${i}]`)
+                    assert.deepStrictEqual(rec.events, [])
+                }
+                //恰247字元者通過名稱檢測(其後以目標圖不存在拒絕)
+                await assertRefused(() => run('n'.repeat(247)), 'invalid name: must be the name of an existing png file in opt.fdTar', `${fn} 247`)
             })
 
             it('訊息不含給定值(K9)', async function () {

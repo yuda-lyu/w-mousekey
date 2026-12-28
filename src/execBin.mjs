@@ -5,6 +5,9 @@ import execProcess from 'wsemi/src/execProcess.mjs'
 let TIMEOUT_MIN = 60000
 let TIMEOUT_PER = 100
 
+//TIMEOUT_MAX, 執行時限之上限毫秒數(計時器所能接受之最大值): 逾此值者execProcess視為未給而不限時, 內容極長時反而可永遠等待
+let TIMEOUT_MAX = 2147483647
+
 //執行外部執行檔(AutoHotkey、截圖exe)並等待結束: 內部使用, 不對外匯出
 //
 //逾時者結束該行程(含其子行程)並拒絕; 失敗之訊息為固定詞彙, 只附離開碼或系統錯誤碼(dspec〈診斷輸出與遮罩〉D2): 外部程式之輸出含腳本之絕對路徑, 不帶出
@@ -13,7 +16,7 @@ let TIMEOUT_PER = 100
 let execBin = async (pkg, name, fpExe, args, n = 0) => {
     try {
         //execProcess以execFile模式執行(以完整路徑, 不經shell, 不閃出視窗), 非0離開碼、啟動失敗或逾時則reject(stderr不視為錯誤)
-        await execProcess(fpExe, args, { mode: 'execFile', timeout: TIMEOUT_MIN + n * TIMEOUT_PER })
+        await execProcess(fpExe, args, { mode: 'execFile', timeout: Math.min(TIMEOUT_MIN + n * TIMEOUT_PER, TIMEOUT_MAX) })
     }
     catch (err) {
 

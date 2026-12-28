@@ -81,7 +81,7 @@ describe('getFpOut: 寫入路徑之檢測', function () {
         }
     })
 
-    it('其他平台: 只有Windows不接受之字元(<>:"|?*)不拒絕, 唯讀之既有檔不拒絕(以改名取代); 根仍拒絕', function () {
+    it('其他平台: 只有Windows不接受之字元(<>:"|?*)、結尾之點或空白、保留裝置名不拒絕(該處為有效之檔名), 唯讀之既有檔不拒絕(以改名取代); 根仍拒絕', function () {
         if (process.platform !== 'win32') {
             this.skip() //以改寫process.platform模擬, 對照為Windows
         }
@@ -89,11 +89,16 @@ describe('getFpOut: 寫入路徑之檢測', function () {
         fs.writeFileSync(fpRo, 'x')
         fs.chmodSync(fpRo, 0o444)
         let odd = path.join(dir, 'a<b?.txt')
+        let names = ['a.', 'a ', 'con'].map((name) => path.join(dir, name)) //只檢測, 不寫入
         let desc = Object.getOwnPropertyDescriptor(process, 'platform')
         try {
             assert.equal(errOf(() => getFpOut(odd))?.message, 'invalid fp: must be a file path')
             assert.equal(errOf(() => getFpOut(fpRo))?.message, 'invalid fp: must be writable')
+            for (let fp of names) {
+                assert.match(String(errOf(() => getFpOut(fp))?.message), /^invalid fp: /, path.basename(fp))
+            }
             Object.defineProperty(process, 'platform', { ...desc, value: 'linux' })
+            assert.deepEqual(names.map((fp) => getFpOut(fp)), names)
             assert.equal(getFpOut(odd), odd)
             assert.equal(getFpOut(fpRo), fpRo)
             assert.equal(errOf(() => getFpOut(`${path.parse(dir).root}.`))?.message, 'invalid fp: must be a file path')

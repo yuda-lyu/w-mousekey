@@ -22,6 +22,7 @@
 | R14 | 檔案讀寫、暫存截圖、錄製解析與 opt 讀取之收斂(mk1221):讀寫檔錯誤固定詞彙加 `code`(`fsReadText`／`chkFsResult`)、存圖原子寫入(`fsWriteBufferAtomic`,`createParent:false`)、暫存 png 以 `genTmpFilePath`＋`finally` 刪除、`getTrace` 只收自有 `onTrace`、`drawBorderColor` 無效取預設、`button` 之 `null` 取預設、`recScp` 解析抽為 `recParser`(跨 chunk、不收畸形) | `test/unit-fileIo.test.mjs`,`test/unit-recParser.test.mjs`,`test/unit-recScpChunks.test.mjs`,`test/unit-optRead.test.mjs`,`test/unit-optValues.test.mjs`,`test/unit-inputGuard.test.mjs` |
 | R15 | 非 Windows 時,執行類函數於下載、刪除、寫檔之前以固定訊息拒絕;`import` 與 `ensureBins` 不受限 | `test/unit-notWindows.test.mjs` |
 | R16 | 寫檔目標、外部程式、選項快照與影像比對(mk1764):`fp` 之檢測只經 `getFpOut` 且先於截圖與錄製;比對用本次截圖之緩衝區;`ckPic`／`ckPics`／`waitPics` 之選項於入口取一次快照(`getCkPicOpt`);OpenCV 初始化共用同一次等待、`cv.Mat` 一律釋放、讀圖一律 8 位元 RGB;外部程式只經 `execBin`(時限、固定訊息);`recScp` 於 Ctrl+C 後等輸出收完;鍵名錯誤帶 `E_ARG`;`getSettings` 只把不存在當成沒有設定 | `test/unit-getFpOut.test.mjs`,`test/unit-fileIo.test.mjs`,`test/unit-ckPicSnapshot.test.mjs`,`test/unit-compareImage.test.mjs`,`test/unit-execBin.test.mjs`,`test/unit-recScpGuard.test.mjs`,`test/unit-recScpChunks.test.mjs`,`test/unit-getSettings.test.mjs`,`test/unit-keySyntax.test.mjs`,`test/unit-readmeApi.test.mjs` |
+| R17 | 錄製之間隔、輪詢之等待、名稱長度與第三方套件之錯誤(mk1842):腳本檔之 `delay` 只有「點擊後、下一次點擊前之等待」一個意義,`recScp` 照此寫入;等待只在尚有下一輪時;圖檔名稱以衍生之最長檔名計長度(`chkPicName`);`sharp`、OpenCV、截圖套件與讀檔之錯誤一律經 `callWithMsg` 改為固定訊息 | `test/unit-recScpChunks.test.mjs`,`test/unit-waitPicsTrace.test.mjs`,`test/unit-optRead.test.mjs`,`test/unit-nameGuard.test.mjs`,`test/unit-compareImage.test.mjs`,`test/unit-fileIo.test.mjs`,`test/unit-execBin.test.mjs` |
 | 廢止 | 舊R02~R05(自寫下載/快取/校驗,並行保護,環境變數自行指定路徑)已隨自寫程式刪除 | — |
 
 ## 分冊索引
@@ -32,7 +33,7 @@
 |---|---|---|
 | `rulebook.md`(本檔) | 總說明、依條之〈索引〉、外部執行檔與入口接線、非 Windows 之拒絕 | 〈索引〉、R01～R04、R15 |
 | `rulebook_input.md` | opt 與腳本數值、名稱與路徑及腳本內容、檔案讀寫與錄製解析 | R10、R13、R14 |
-| `rulebook_exec.md` | 寫檔目標之檢測、外部程式之時限與失敗訊息、選項快照、影像比對與記憶體、設定檔 | R16 |
+| `rulebook_exec.md` | 寫檔目標之檢測、外部程式之時限與失敗訊息、選項快照、影像比對與記憶體、設定檔;錄製之間隔、輪詢之等待、名稱長度、第三方套件之錯誤 | R16、R17 |
 | `rulebook_test.md` | 事件同步、負載執行器、瀏覽器、預設全套不做之事、夾具與清理、改動範圍 → 測試檔、環境變數、前置、變異驗證 | R05～R09、R11、R12、〈改動範圍 → 測試檔對照〉、〈測試環境變數〉、〈需真實桌面之測試之前置〉、〈變異驗證〉 |
 
 ## R01 npm包不得含外部執行檔與其附屬(2026-10-26,2026-10-29依制式規格S1修訂,2026-11-02依dspec〈自有套件之npm發布範圍〉修訂)
