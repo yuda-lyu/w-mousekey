@@ -68,6 +68,40 @@ describe('getFpOut: 寫入路徑之檢測', function () {
         assert.deepEqual([err?.message, err?.code], ['invalid fp: must be under a folder', 'ENOENT'])
     })
 
+    it('讀不到狀態(如無權限)之路徑: 不當成不存在, 以該次之錯誤碼拒絕; 給msg者以之為訊息', function () {
+
+        //對應: rulebook_exec〈寫檔目標之檢測〉
+        let lstatSync = fs.lstatSync
+        let fd = path.join(dir, 'denied')
+        let fp = path.join(fd, 'c.txt')
+        let deny = (target, code) => {
+            fs.lstatSync = (p, ...args) => {
+                if (path.resolve(String(p)) === target) {
+                    throw Object.assign(new Error(`${code}: operation not permitted, lstat '${p}'`), { code })
+                }
+                return lstatSync(p, ...args)
+            }
+        }
+        try {
+            for (let [target, opt, code] of [
+                [fp, {}, 'EPERM'],
+                [fp, { createParent: true }, 'EACCES'],
+                [fd, { createParent: true }, 'EPERM'],
+                [fd, {}, 'EACCES'],
+            ]) {
+                deny(target, code)
+                let err = errOf(() => getFpOut(fp, opt))
+                assert.deepEqual([err?.message, err?.code], ['invalid fp: must be accessible', code], `${path.basename(target)} ${JSON.stringify(opt)}`)
+                let err2 = errOf(() => getFpOut(fp, { ...opt, msg: 'stub' }))
+                assert.deepEqual([err2?.message, err2?.code], ['stub', code])
+            }
+        }
+        finally {
+            fs.lstatSync = lstatSync
+        }
+        assert.equal(getFpOut(fp, { createParent: true }), fp, '還原後之對照')
+    })
+
     it('給msg者一律以之為訊息, code照舊; 未給者為各自之訊息', function () {
         for (let [fp, message, code] of [
             ['', 'invalid fp: must be a non-empty string', undefined],
@@ -80,6 +114,8 @@ describe('getFpOut: 寫入路徑之檢測', function () {
             let err2 = errOf(() => getFpOut(fp, { msg: 'stub' }))
             assert.deepEqual([err2?.message, err2?.code], ['stub', code])
         }
+        let err = errOf(() => getFpOut(dir, { createParent: true }))
+        assert.deepEqual([err?.message, err?.code], ['invalid fp: must be a file path', 'EISDIR'], '既有之資料夾, createParent')
     })
 
     it('指不到目標之連結: 兩種寫檔方式皆以同一訊息與代碼拒絕; 唯讀之既有檔仍為不可寫', function () {
@@ -94,6 +130,10 @@ describe('getFpOut: 寫入路徑之檢測', function () {
             let fdGone = path.join(links.dir, 'gone')
             fs.mkdirSync(fdGone)
             let fp = links.link(fdGone, 'dangling')
+            for (let createParent of [true, false]) { //指向既有資料夾之連結同資料夾
+                let err = errOf(() => getFpOut(fp, { createParent }))
+                assert.deepEqual([err?.message, err?.code], ['invalid fp: must be a file path', 'EISDIR'], `to folder, createParent=${createParent}`)
+            }
             fs.rmdirSync(fdGone)
             assert.deepEqual([fs.lstatSync(fp).isSymbolicLink(), fs.existsSync(fp)], [true, false], '夾具前提')
             for (let createParent of [true, false]) {

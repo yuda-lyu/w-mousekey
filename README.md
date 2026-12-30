@@ -213,6 +213,12 @@ catch (err) {
 
 本版不保留舊版相容(程式碼品質優先,破壞性變更由下游連帶修正):
 
+### 晚於 1.0.128 之變更
+
+| 對象 | 改前 | 改後 | 使用端該怎麼改 |
+|---|---|---|---|
+| `screenSave`、`screenFullSave`、`compare.calcSimilarityAndDraw`、`compare.screenAndDrawCircle`、`recScp` 之 `fp`:因無權限等原因讀不到該路徑或其上層之狀態 | 當成不存在:`code` 為 `ENOENT`,`recScp` 之訊息為 `invalid fp: must be under a folder`;或通過檢測而於寫檔時才失敗 | 截圖與錄製之前即 reject,`code` 為該次之錯誤碼(如 `EPERM`),`recScp` 之訊息為 `invalid fp: must be accessible` | 以 `code` 分辨原因者,另處理 `EPERM`、`EACCES`、`EBUSY` |
+
 ### 晚於 1.0.127 之變更
 
 | 對象 | 改前 | 改後 | 使用端該怎麼改 |
@@ -255,7 +261,7 @@ catch (err) {
 | `getSettings()` | 任何失敗皆回傳 `{}`;內容不是物件者原樣回傳 | 只有 `./setting.json` 不存在才回傳 `{}`;讀不到、不是合法之 JSON5、內容不是物件者拋固定訊息(`getSettings: failed to read the setting file`、`getSettings: failed to parse the setting file`、`getSettings: invalid setting: must be an object`) | 修正設定檔內容;要忽略者自行 `try/catch` |
 
 - `ckPic` 以本次截圖之內容比對,不從 `{fdTmp}/{name}.all.png` 讀回:同名之並行呼叫各自點到自己區域內之位置;`{name}.all.png`、`{name}.det.png` 照舊寫出,只供查看(同名者後寫者為準).
-- `compare` 之 `fpTar`、`fpScreen` 另收圖檔內容之 `Uint8Array`(含 `Buffer`);灰階、調色盤、16 位元、CMYK 之圖檔明確轉為 8 位元三通道之 RGB(原已得相同結果),解出之資料長度不合者 reject `compare: failed to decode the image as 8-bit RGB`.並行之首次呼叫不再有永遠不結束者,各次比對不論成敗皆釋放影像記憶體.
+- `compare` 之 `fpTar`、`fpScreen` 另收圖檔內容之 `Uint8Array`(含 `Buffer`);因此以 `Buffer` 給路徑者不再當成路徑讀檔,一律視為圖檔內容,路徑須給字串;灰階、調色盤、16 位元、CMYK 之圖檔明確轉為 8 位元三通道之 RGB(原已得相同結果),解出之資料長度不合者 reject `compare: failed to decode the image as 8-bit RGB`.並行之首次呼叫不再有永遠不結束者,各次比對不論成敗皆釋放影像記憶體.
 
 ### 決定實體輸入與寫入目標之參數:給了而無效即拒絕
 

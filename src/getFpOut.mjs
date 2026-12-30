@@ -2,21 +2,12 @@ import fs from 'fs'
 import path from 'path'
 import chkPath from 'wsemi/src/chkPath.mjs'
 import isFileName from 'wsemi/src/isFileName.mjs'
+import fsGetEntryKind from 'wsemi/src/fsGetEntryKind.mjs'
 import fsIsFolder from 'wsemi/src/fsIsFolder.mjs'
 
 
 //NAME_MAX, 路徑單一段之字元數上限(Windows為255個UTF-16碼元; 其他平台為255個位元組, 逾255個碼元者亦必超過)
 export let NAME_MAX = 255
-
-//lstat, 路徑本身(不跟進連結)之狀態, 不存在或讀不到者為null
-let lstat = (p) => {
-    try {
-        return fs.lstatSync(p)
-    }
-    catch (err) {
-        return null
-    }
-}
 
 //輸出檔路徑(寫入目標)之檢測: 內部使用, 不對外匯出
 //
@@ -34,6 +25,15 @@ let getFpOut = (fp, { createParent = false, msg = '' } = {}) => {
             err.code = code
         }
         throw err
+    }
+
+    //kindOf, 路徑本身(不跟進連結)之種類, 不存在者為'none'; 讀不到狀態者(無權限、被占用等)不當成不存在, 以該次之錯誤碼拒絕
+    let kindOf = (p) => {
+        let r = fsGetEntryKind(p)
+        if (r.error) {
+            fail('invalid fp: must be accessible', r.error.code)
+        }
+        return r.success
     }
 
     //非空字串且不含NUL: 須先於轉為絕對路徑(空字串會成為工作目錄)
@@ -64,25 +64,25 @@ let getFpOut = (fp, { createParent = false, msg = '' } = {}) => {
     }
 
     //既有之資料夾(含指向資料夾之連結)與指不到目標之連結; 原子寫入以改名就位, 不經連結寫入
-    let st = lstat(fpAbs)
-    let isDangling = st && st.isSymbolicLink() && !fs.existsSync(fpAbs)
-    if (fsIsFolder(fpAbs, { followLink: true }) || isDangling || (!createParent && st && !st.isFile())) {
+    let kind = kindOf(fpAbs)
+    let isDangling = kind === 'link' && !fs.existsSync(fpAbs)
+    if (fsIsFolder(fpAbs, { followLink: true }) || isDangling || (!createParent && !['none', 'file'].includes(kind))) {
         fail('invalid fp: must be a file path', 'EISDIR')
     }
 
     //上層資料夾
     let fd = path.dirname(fpAbs)
     if (createParent) {
-        while (!lstat(fd) && path.dirname(fd) !== fd) {
+        while (kindOf(fd) === 'none' && path.dirname(fd) !== fd) {
             fd = path.dirname(fd)
         }
     }
     if (!fsIsFolder(fd, { followLink: true })) {
-        fail('invalid fp: must be under a folder', lstat(fd) ? 'ENOTDIR' : 'ENOENT')
+        fail('invalid fp: must be under a folder', kindOf(fd) === 'none' ? 'ENOENT' : 'ENOTDIR')
     }
 
     //既有之檔案須可寫(只限Windows: 其他平台以改名取代唯讀之檔可成功)
-    if (isWin && st) {
+    if (isWin && kind !== 'none') {
         try {
             fs.accessSync(fpAbs, fs.constants.W_OK)
         }
