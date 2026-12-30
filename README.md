@@ -177,7 +177,7 @@ AutoHotkey 以 GNU GPL v2 授權,授權全文見 repo 之 `licenses/AutoHotkey-l
 - 環境變數:
   - `W_BIN_CACHE=<資料夾>`:快取改放 `<資料夾>/w-mousekey/`(套件所在之 `node_modules` 唯讀時使用,多套件可共用同一資料夾).
   - `W_BIN_MIRROR=<資料夾或 http(s) 網址>`:內網鏡像,先找鏡像再連 GitHub;結構為 `<鏡像>/w-mousekey/<sha256>/<檔名>`.鏡像之檔同樣以清單校驗,不符即不用.
-  - `W_BIN_OFFLINE=1`:不連網,只用快取與鏡像;缺檔時 reject 帶 `code === 'E_OFFLINE_MISSING'` 之錯誤,其訊息只列缺哪些檔(檔名)與準備方法,不帶路徑與 sha256;缺檔之 sha256、大小、應放之位置(`cachePath` 為快取內之完整路徑,有設鏡像時另有 `mirrorPath`)與來源網址在錯誤物件之 `err.missing[]`(見下).
+  - `W_BIN_OFFLINE=1`:不連 GitHub,只用快取與鏡像(鏡像為網址時仍會連到該鏡像);缺檔時 reject 帶 `code === 'E_OFFLINE_MISSING'` 之錯誤,其訊息只列缺哪些檔(檔名)與準備方法,不帶路徑與 sha256;缺檔之 sha256、大小、應放之位置(`cachePath` 為快取內之完整路徑,有設鏡像時另有 `mirrorPath`)與來源網址在錯誤物件之 `err.missing[]`(見下).
 - 離線部署:
   1. 在可連網之電腦設 `W_BIN_CACHE=<空資料夾>`,呼叫 `WMousekey.ensureBins()` 一次(或使用到相關功能一次).
   2. 把該資料夾整個帶到內網電腦,設 `W_BIN_MIRROR=<該資料夾>`(全離線時另設 `W_BIN_OFFLINE=1`).
@@ -212,6 +212,16 @@ catch (err) {
 ## Breaking changes
 
 本版不保留舊版相容(程式碼品質優先,破壞性變更由下游連帶修正):
+
+### 晚於 1.0.127 之變更
+
+| 對象 | 改前 | 改後 | 使用端該怎麼改 |
+|---|---|---|---|
+| `compare` 各函數、`ckPic`、`ckPics`、`waitPics`:使用端先於 `@techstark/opencv-js` 掛了 `onRuntimeInitialized`,而該函數拋錯 | 比對不結束 | 比對照常進行;該錯誤仍原樣向外拋出 | 無須修改 |
+| `recScp(fp)`:`fp` 為指不到目標之連結 | 錄完才於寫檔失敗 | 錄製前即 reject `invalid fp: must be a file path`(`code` 為 `EISDIR`,同 `screen`、`compare` 之存圖函數) | 更換路徑,或先建立連結之目標 |
+| `recScp(fp)`:於 Windows,上層資料夾之名稱含控制字元或 `<>:"\|?*` | reject `invalid fp: must be a file path` | reject `invalid fp: must not contain a parent folder name with control characters or <>:"\|?*`(`wsemi` 1.9.132 起之訊息;檔名本身含此等字元者不變) | 比對該訊息者更新字樣 |
+| `recScp`:錄製期間系統時鐘往回調整 | 該步之 `delay` 為負數 | 該步之 `delay` 為 `0` | 無須修改 |
+| `recScp`:按下 Ctrl+C 而終止錄製行程時拋錯 | 不寫出腳本檔 | 照已收到之點擊寫出腳本檔,以離開碼 0 結束 | 無須修改 |
 
 ### 晚於 1.0.126 之變更
 

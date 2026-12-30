@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import getFpOut from '../src/getFpOut.mjs'
 import { testDir } from './tools/binEnv.mjs'
+import { openDirLinks } from './tools/dirLink.mjs'
 import { rmTree } from './tools/rmTree.mjs'
 
 //getFpOut(內部): 寫入路徑之檢測. 各公開函數之接線見unit-fileIo(存圖)與unit-recScpGuard(錄製); 此處驗兩種寫檔方式之差別、回傳值與其他平台
@@ -78,6 +79,79 @@ describe('getFpOut: 寫入路徑之檢測', function () {
             assert.deepEqual([err?.message, err?.code], [message, code])
             let err2 = errOf(() => getFpOut(fp, { msg: 'stub' }))
             assert.deepEqual([err2?.message, err2?.code], ['stub', code])
+        }
+    })
+
+    it('指不到目標之連結: 兩種寫檔方式皆以同一訊息與代碼拒絕; 唯讀之既有檔仍為不可寫', function () {
+        let links = openDirLinks(dir)
+        if (!links.ok) {
+            console.log(`    [dir-link] 略過: ${links.reason}`)
+            links.close()
+            this.skip()
+        }
+        let fpRo = path.join(dir, 'ro-link.txt')
+        try {
+            let fdGone = path.join(links.dir, 'gone')
+            fs.mkdirSync(fdGone)
+            let fp = links.link(fdGone, 'dangling')
+            fs.rmdirSync(fdGone)
+            assert.deepEqual([fs.lstatSync(fp).isSymbolicLink(), fs.existsSync(fp)], [true, false], '夾具前提')
+            for (let createParent of [true, false]) {
+                let err = errOf(() => getFpOut(fp, { createParent }))
+                assert.deepEqual([err?.message, err?.code], ['invalid fp: must be a file path', 'EISDIR'], `createParent=${createParent}`)
+            }
+            if (process.platform === 'win32') {
+                fs.writeFileSync(fpRo, 'x')
+                fs.chmodSync(fpRo, 0o444)
+                let err = errOf(() => getFpOut(fpRo, { createParent: true }))
+                assert.deepEqual([err?.message, err?.code], ['invalid fp: must be writable', 'EPERM'])
+            }
+        }
+        finally {
+            if (fs.existsSync(fpRo)) {
+                fs.chmodSync(fpRo, 0o666)
+                fs.unlinkSync(fpRo)
+            }
+            links.close()
+        }
+    })
+
+    it('指向既有檔案之連結: createParent為true者(經連結寫入)可用, 預設者(以改名就位)拒絕', function () {
+        let fp = path.join(dir, 'link-to-file')
+        try {
+            fs.symlinkSync(fpFile, fp, 'file')
+        }
+        catch (err) {
+            console.log(`    [file-link] 略過: 不能建立檔案之符號連結(${err.code})`)
+            this.skip()
+        }
+        try {
+            assert.equal(getFpOut(fp, { createParent: true }), fp)
+            let err = errOf(() => getFpOut(fp))
+            assert.deepEqual([err?.message, err?.code], ['invalid fp: must be a file path', 'EISDIR'])
+        }
+        finally {
+            fs.unlinkSync(fp)
+        }
+    })
+
+    it('指向既有檔案之連結(以替身之lstat代表, 不需建立連結之權限): createParent為true者可用, 預設者拒絕', function () {
+        let lstat0 = fs.lstatSync
+        fs.lstatSync = (p, ...args) => {
+            let st = lstat0(p, ...args)
+            if (p === fpFile) { //目標存在: 其餘之fs函數照常作用於該檔
+                st.isSymbolicLink = () => true
+                st.isFile = () => false
+            }
+            return st
+        }
+        try {
+            assert.equal(getFpOut(fpFile, { createParent: true }), fpFile)
+            let err = errOf(() => getFpOut(fpFile))
+            assert.deepEqual([err?.message, err?.code], ['invalid fp: must be a file path', 'EISDIR'])
+        }
+        finally {
+            fs.lstatSync = lstat0
         }
     })
 

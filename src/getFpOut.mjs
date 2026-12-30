@@ -22,7 +22,7 @@ let lstat = (p) => {
 //
 //供截圖、比對圖與錄製腳本之寫檔者於任何副作用(截圖、錄製)之前呼叫(dspec V17), 否則做完才知道寫不進去: 截圖白做, 錄製內容全失
 //須為非空字串且不含NUL, 不以路徑分隔字元、'.'、'..'結尾, 每一段不逾255字元, 不為既有之資料夾; 於Windows另須每一段尾端非點或空白、不恰為保留裝置名、不含<>:"|?*與控制字元, 且既有之檔案須可寫(其他平台上述名稱為有效之檔名, 唯讀之檔可以改名取代)
-//createParent為true者(以fsWriteJson寫入, 會自建上層且經連結寫入): 往上第一個既有項目須為資料夾; false者(以fsWriteBufferAtomic寫入): 上層須已存在且為資料夾, 且fp不為連結; 資料夾之判斷皆跟進連結
+//createParent為true者(以fsWriteJson寫入, 會自建上層且經連結寫入): 往上第一個既有項目須為資料夾, fp為連結者須指得到目標; false者(以fsWriteBufferAtomic寫入): 上層須已存在且為資料夾, 且fp不為連結; 資料夾之判斷皆跟進連結
 //實際可寫入之名稱(如'nul.txt')不拒絕; 此處通過後仍可能寫入失敗(磁碟滿、其後被占用等), 由寫檔者回報
 //回傳絕對路徑(檢測之值即使用之值, 其後工作目錄改變亦不影響); 無效即拋錯, 訊息為固定詞彙且不含給定值(dspec K9、V19), 給msg者一律以之為訊息(沿用寫檔失敗之訊息); 對應於系統錯誤者附code
 let getFpOut = (fp, { createParent = false, msg = '' } = {}) => {
@@ -63,9 +63,10 @@ let getFpOut = (fp, { createParent = false, msg = '' } = {}) => {
         fail('invalid fp: file name too long')
     }
 
-    //既有之資料夾(含指向資料夾之連結); 原子寫入以改名就位, 不經連結寫入
+    //既有之資料夾(含指向資料夾之連結)與指不到目標之連結; 原子寫入以改名就位, 不經連結寫入
     let st = lstat(fpAbs)
-    if (fsIsFolder(fpAbs, { followLink: true }) || (!createParent && st && !st.isFile())) {
+    let isDangling = st && st.isSymbolicLink() && !fs.existsSync(fpAbs)
+    if (fsIsFolder(fpAbs, { followLink: true }) || isDangling || (!createParent && st && !st.isFile())) {
         fail('invalid fp: must be a file path', 'EISDIR')
     }
 

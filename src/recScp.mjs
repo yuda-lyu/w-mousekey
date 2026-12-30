@@ -91,7 +91,7 @@ let recScp = async (fp) => {
             let now = Date.now()
             let note = ''
             if (steps.length > 0) {
-                let ms = now - lastTime
+                let ms = Math.max(0, now - lastTime) //系統時鐘可能於錄製期間往回調整
                 steps[steps.length - 1].delay = ms
                 note = `, ${ms}ms after the previous click`
             }
@@ -136,7 +136,12 @@ let recScp = async (fp) => {
             await new Promise((resolve) => {
                 child.once('close', resolve)
                 setTimeout(resolve, CLOSE_MAX)
-                child.kill()
+                try {
+                    child.kill()
+                }
+                catch (err) {
+                    //ignore
+                }
             })
 
             //fsWriteJson, 寫檔失敗以非0離開

@@ -129,6 +129,14 @@ describe('recScp之錄製輸出解析(串流切分)', function () {
         assert.strictEqual(r.stdout.match(/^\[child\] killed/gm).length, 1, r.stdout)
     })
 
+    it('終止錄製行程時同步拋錯: 照常等到上限後寫檔並以離開碼0結束, 不輸出該錯誤', function () {
+        let { r, steps } = run([{ text: 'Click 10 20\\\n' }], { killThrow: true })
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(steps, [{ x: 10, y: 20, delay: 0 }])
+        assert.strictEqual(r.stdout.match(/^\[child\] killed/gm).length, 1, r.stdout)
+        assert.strictEqual(r.stderr, '')
+    })
+
     it('錄製行程結束即寫檔, 不等到上限; 所設之上限為2000毫秒', function () {
         //holdTimer: 上限不會觸發, 故只能由錄製行程之結束接續
         let { r, steps } = run([{ text: 'Click 10 20\\\n' }], { holdTimer: true })
@@ -161,6 +169,21 @@ describe('recScp之錄製輸出解析(串流切分)', function () {
         //第三筆與第二筆於同一次讀取(同一個事件迴圈輪次)內相繼處理, 間隔近0
         assert.ok(d[1] <= 50, `第二筆到第三筆之間隔: ${d[1]}`)
         assert.strictEqual(d[2], 0)
+    })
+
+    it('系統時鐘於兩次點擊之間往回調整: 該次間隔記為0(不為負), 其後之間隔照調整後之時鐘計', function () {
+        let { r, steps } = run([
+            { text: 'Click 1 2\\\n', at: 1000 },
+            { text: 'Click 3 4\\\n', at: 800 },
+            { text: 'Click 5 6\\\n', at: 1200 },
+        ])
+        assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`)
+        assert.deepStrictEqual(steps.map((s) => s.delay), [0, 400, 0])
+        assert.deepStrictEqual(r.stdout.split(/\r?\n/).filter((s) => /^recorded:/.test(s)), [
+            'recorded: click at (1, 2)',
+            'recorded: click at (3, 4), 0ms after the previous click',
+            'recorded: click at (5, 6), 400ms after the previous click',
+        ])
     })
 
     describe('錄製之檔以runScp重播: 各次點擊之間隔同錄製時', function () {

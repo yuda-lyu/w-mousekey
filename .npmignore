@@ -1,6 +1,6 @@
 node_modules
 /bin-cache/
-test/_tmp
+test/_tmp*
 .agents
 CLAUDE*.md
 AGENTS*.md

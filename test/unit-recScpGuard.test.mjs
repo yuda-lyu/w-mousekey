@@ -181,6 +181,7 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
 
         it('fp之各段名稱與上層: Windows不接受之名稱(含中間之資料夾)、檔名過長、上層為檔案、唯讀之既有檔一律拒絕(固定訊息), 先於取得執行檔與啟動錄製', async function () {
             let WIN = 'invalid fp: must not contain a name that is reserved on Windows or ends with a dot or space'
+            let PARENT = 'invalid fp: must not contain a parent folder name with control characters or <>:"|?*' //wsemi chkPath之winName
             let UNDER = 'invalid fp: must be under a folder'
             let fpFile = path.join(dir, 'a-file')
             let fpRo = path.join(dir, 'readonly.json')
@@ -194,7 +195,7 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
                 ['reserved name', path.join(dir, 'con'), WIN],
                 ['trailing dot', path.join(dir, 'rec.json.'), WIN],
                 ['angle bracket', path.join(dir, 'a<b.json'), FILE],
-                ['question in folder', path.join(dir, 'a?b', 'rec.json'), FILE],
+                ['question in folder', path.join(dir, 'a?b', 'rec.json'), PARENT],
                 ['colon', path.join(dir, 'a:b.json'), FILE],
                 ['name of 256', path.join(dir, `${'a'.repeat(251)}.json`), 'invalid fp: file name too long'],
                 ['folder name of 256', path.join(dir, 'a'.repeat(256), 'rec.json'), 'invalid fp: file name too long'],
@@ -236,6 +237,29 @@ describe('recScp之入口檢測與錄製行程之失敗', function () {
                 let r = await settle(recScp(fpLink))
                 assert.strictEqual(r.state, 'rejected', '指向資料夾之連結不是檔案路徑, 須於入口拒絕(不跟進連結者會當成可寫入之檔而啟動錄製)')
                 assert.strictEqual(r.error.message, FILE)
+                assert.strictEqual(spawned.length, 0, '拒絕須先於啟動錄製')
+                assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒絕須先於取得執行檔')
+            }
+            finally {
+                links.close()
+            }
+        })
+
+        it('fp為指不到目標之連結: 拒絕之訊息與代碼同存圖函數, 先於取得執行檔與啟動錄製', async function () {
+            let links = openDirLinks(dir)
+            if (!links.ok) {
+                console.log(`    [dir-link] 略過: ${links.reason}`)
+                links.close()
+                this.skip()
+            }
+            try {
+                let fdGone = path.join(links.dir, 'rec-link-gone')
+                fs.mkdirSync(fdGone)
+                let fpLink = links.link(fdGone, 'rec-link-dangling')
+                fs.rmdirSync(fdGone)
+                assert.deepStrictEqual([fs.lstatSync(fpLink).isSymbolicLink(), fs.existsSync(fpLink)], [true, false], '夾具前提')
+                let r = await settle(recScp(fpLink))
+                assert.deepStrictEqual([r.state, r.error?.message, r.error?.code], ['rejected', FILE, 'EISDIR'])
                 assert.strictEqual(spawned.length, 0, '拒絕須先於啟動錄製')
                 assert.strictEqual(fs.existsSync(process.env.W_BIN_CACHE), false, '拒絕須先於取得執行檔')
             }

@@ -69,13 +69,17 @@ async function initCv() {
     }
     else {
         await new Promise((resolve) => {
-            //onRuntimeInitialized只有一個: 使用端已掛上者照舊呼叫, 不取代之
+            //onRuntimeInitialized只有一個: 使用端已掛上者照舊呼叫, 不取代之; 其拋錯者原樣向外拋出, 而本套件之等待照常完成(各呼叫共用同一次等待, 未完成則其後之比對皆不結束)
             let prev = cvModule.onRuntimeInitialized
             cvModule.onRuntimeInitialized = () => {
-                if (isfun(prev)) {
-                    prev()
+                try {
+                    if (isfun(prev)) {
+                        prev()
+                    }
                 }
-                resolve()
+                finally {
+                    resolve()
+                }
             }
         })
         cv = cvModule

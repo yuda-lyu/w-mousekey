@@ -97,6 +97,22 @@ describe('compare - 讀圖、初始化與影像記憶體', function () {
             assert.equal(r.status, 0, r.stderr)
             assert.deepEqual(JSON.parse(r.stdout.trim().split('\n').pop()), { cold: true, prev: 1, hooks: 1, state: 'all', done: 5, errs: [] })
         })
+
+        //以替身取代OpenCV之模組物件: [使用端先掛者, 被呼叫次數, 初始化完成時向外拋出者]
+        for (let [name, mode, called, thrown] of [
+            ['正常返回', 'ok', 1, 'none'],
+            ['拋錯(同一錯誤原樣向外拋出)', 'throw', 1, 'same'],
+            ['沒有掛', 'none', 0, 'none'],
+        ]) {
+
+            it(`使用端先掛之onRuntimeInitialized${name}: 等候中之比對與其後之比對皆正確完成`, function () {
+                let fpScreen = path.join(dir, 'cold-screen.png')
+                assert.ok(fs.existsSync(fpScreen), '夾具前提: 上一案之畫面圖')
+                let r = cp.spawnSync(process.execPath, [path.join(toolsDir, 'cvHookChild.mjs'), path.join(imgsDir, 'target.png'), fpScreen, mode], { windowsHide: true, encoding: 'utf8', timeout: 50000 })
+                assert.equal(r.status, 0, r.stderr)
+                assert.deepEqual(JSON.parse(r.stdout.trim().split('\n').pop()), { called, thrown, first: ['120,70', '120,70'], later: '120,70' })
+            })
+        }
     })
 
     describe('圖檔之色彩模式', function () {

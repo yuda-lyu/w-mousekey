@@ -3,7 +3,7 @@
 //被測之處理寫出腳本檔並以process.exit結束本行程, 其離開碼、stderr與檔案由呼叫端(unit-recScpChunks)斷言
 //計畫為[{ text, wait, at, err }]: 每項先等wait毫秒(預設0)再發出text(以Buffer, 同真實之串流資料), err為true者改由標準錯誤輸出發出; 執行檔取得之環境變數(W_BIN_*)由呼叫端給定(本機鏡像, 不連網)
 //計畫任一項給at(毫秒)者改用虛擬時刻: 錄製行程啟動時為0, 發出該項時Date.now()前進到at(不實際等待), 供斷言間隔之確切值
-//argv[4](JSON, 可不給)為被終止(kill)後之行為{ late, lateAt, noClose, sigints, holdTimer }: late為終止後才送達之文字(管線內尚未讀出者; lateAt為其虛擬時刻), 其後發出'close'; noClose為true者不發出'close'; sigints為連續觸發Ctrl+C之次數(預設1); holdTimer為true者, 被測物其後所設1秒以上之計時不觸發, 只印出其毫秒數
+//argv[4](JSON, 可不給)為被終止(kill)後之行為{ late, lateAt, noClose, sigints, holdTimer, killThrow }: killThrow為true者, 終止時同步拋錯而不發出任何事件; late為終止後才送達之文字(管線內尚未讀出者; lateAt為其虛擬時刻), 其後發出'close'; noClose為true者不發出'close'; sigints為連續觸發Ctrl+C之次數(預設1); holdTimer為true者, 被測物其後所設1秒以上之計時不觸發, 只印出其毫秒數
 import cp from 'child_process'
 import { EventEmitter } from 'events'
 import { syncBuiltinESMExports } from 'module'
@@ -54,6 +54,9 @@ cp.spawn = () => {
     child.stderr = new EventEmitter()
     child.kill = () => {
         console.log('[child] killed')
+        if (end.killThrow) {
+            throw new Error('stub kill error SECRET99')
+        }
         setImmediate(() => {
             if (end.late) {
                 clock = Number.isFinite(end.lateAt) ? end.lateAt : clock

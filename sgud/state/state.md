@@ -2,13 +2,13 @@
 
 本檔記載當前已開發功能之最新狀態(只記現況,過程寫入`sgud/exp/experience.md`),與`sgud/rule/rulebook.md`(藍圖)比對即知尚未做到者.接續工作時先讀本檔.過長時依功能類型拆為`state_<類型>.md`,本檔只留索引.
 
-最近更新:2026-12-29(mk1842;規則 R17).各功能之現況見下列各節,各節標題之日期為該功能最近一次變更;歷輪紀錄見〈驗證紀錄〉所列之檔.
+最近更新:2026-12-30(fb1927;規則 R16、R17).各功能之現況見下列各節,各節標題之日期為該功能最近一次變更;歷輪紀錄見〈驗證紀錄〉所列之檔.
 
 ## 錄製之間隔、輪詢之等待、名稱長度與第三方套件之錯誤(規則R17,mk1842,2026-12-29;晚於 1.0.126)
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| `recScp` 寫出之 `delay` | 為該次點擊到下一次點擊之間隔,最後一步為 `0`,重播時各次點擊之間隔同錄製時;開始錄製到第一次點擊之時間不寫入.以往錄製之檔不自動轉換(手動修正見 README) | R17-1 | `unit-recScpChunks` |
+| `recScp` 寫出之 `delay` | 為該次點擊到下一次點擊之間隔,最後一步為 `0`,重播時各次點擊之間隔同錄製時;開始錄製到第一次點擊之時間不寫入;不小於 0(錄製期間系統時鐘往回調整者記為 `0`)[晚於 1.0.127].以往錄製之檔不自動轉換(手動修正見 README) | R17-1 | `unit-recScpChunks` |
 | `waitPics` 之等待 | 只在尚有下一輪時等待並發 `wait`;最後一輪失敗即 `giveUp` 並回傳 `false` | R17-2 | `unit-waitPicsTrace`,`unit-optRead` |
 | 圖檔名稱之長度 | `ckPic`、`waitPics`、`ckPics` 之名稱至多 247 字元(衍生之 `{name}.all.png` 以 255 為限),逾者於入口拒絕 | R17-3 | `unit-nameGuard` |
 | 圖檔、比對、截圖套件之錯誤 | `compare`、`screen` 皆經 `src/callWithMsg.mjs` 改為固定訊息之 `Error`,系統錯誤碼留於 `code`;使用端注入之函數拋錯者原樣拋出 | R17-4 | `unit-compareImage`,`unit-fileIo` |
@@ -17,14 +17,14 @@
 
 | 項目 | 現況 | 規則 | 測試 |
 | --- | --- | --- | --- |
-| 寫檔目標之檢測 | `screenFullSave`、`screenSave`、`calcSimilarityAndDraw`、`screenAndDrawCircle`、`recScp` 皆經 `src/getFpOut.mjs`,先於截圖、讀圖、取得執行檔與錄製;保留裝置名、尾端點或空白等名稱只於 Windows 拒絕 | R16-1 | `unit-getFpOut`,`unit-fileIo`,`unit-recScpGuard` |
+| 寫檔目標之檢測 | `screenFullSave`、`screenSave`、`calcSimilarityAndDraw`、`screenAndDrawCircle`、`recScp` 皆經 `src/getFpOut.mjs`,先於截圖、讀圖、取得執行檔與錄製;保留裝置名、尾端點或空白等名稱只於 Windows 拒絕;指不到目標之連結五者皆拒絕,`code` 為 `EISDIR`[晚於 1.0.127] | R16-1 | `unit-getFpOut`,`unit-fileIo`,`unit-recScpGuard` |
 | `screenAndDrawCircle` | 於記憶體畫完才寫入一次,失敗時既有檔不變 | R16-2 | `unit-fileIo` |
 | `ckPic` 之並行 | 比對用本次截圖之緩衝區,同名之並行呼叫各自點到自己區域內之位置;`all.png`、`det.png` 只供查看;目標圖不存在者不建立 `fdTmp` | R16-3、R16-5 | `unit-ckPicSnapshot` |
 | 選項快照 | `ckPic`、`ckPics`、`waitPics`、`compare` 之三個函數皆於入口讀完選項(每鍵一次,`debug`、`funLog` 最後讀),`compare` 之輸入圖路徑亦於入口解析為絕對路徑,其後改動 `opt` 或工作目錄皆不影響本次;`waitPics`、`ckPics` 之無效選項於第 1 輪之前拒絕 | R16-4 | `unit-ckPicSnapshot`,`unit-optRead`,`unit-optValues`,`unit-compareImage` |
-| OpenCV | 並行之首次呼叫共用同一次初始化;`cv.Mat` 不論成敗皆釋放 | R16-6、R16-8 | `unit-compareImage` |
+| OpenCV | 並行之首次呼叫共用同一次初始化;使用端先掛之 `onRuntimeInitialized` 照舊呼叫,拋錯者不影響比對,該錯誤原樣向外拋出[晚於 1.0.127];`cv.Mat` 不論成敗皆釋放 | R16-6、R16-8 | `unit-compareImage` |
 | 讀圖 | 一律 8 位元三通道 RGB 並核對長度;另收圖檔內容之 `Uint8Array` | R16-7 | `unit-compareImage` |
 | 外部程式 | AutoHotkey 之各動作與 Windows 截圖經 `src/execBin.mjs`:時限 60 秒加每單位 100 毫秒(以計時器之上限為限),失敗為固定訊息之 `Error`,逾時之 `code` 為 `TIMEOUT` | R16-9 | `unit-execBin`,`unit-fileIo` |
-| `recScp` 之結束 | Ctrl+C 後等錄製行程之輸出收完(至多 2 秒)才寫檔;錯誤輸出只提示一次固定詞彙 | R16-10 | `unit-recScpChunks` |
+| `recScp` 之結束 | Ctrl+C 後等錄製行程之輸出收完(至多 2 秒)才寫檔,終止該行程時拋錯者亦照常寫檔[晚於 1.0.127];錯誤輸出只提示一次固定詞彙 | R16-10 | `unit-recScpChunks` |
 | 鍵名錯誤 | `code` 為 `E_ARG`,訊息不變 | R16-11 | `unit-keySyntax`,`unit-execBin` |
 | `getSettings` | 只有檔案不存在才回 `{}`,其餘失敗拋固定訊息 | R16-12 | `unit-getSettings` |
 | README 之 API 表 | 涵蓋全部匯出函數(`action` 為待開發之佔位,不列) | R16-13 | `unit-readmeApi` |
@@ -62,7 +62,7 @@
 
 **本輪不動**:`action.mjs`(只剩輸出「待開發」之佔位函數〔經 `WMousekey` 匯出為 `action`〕,其餘為註解掉之舊碼;規則帳本與本檔皆無其條目,只報告)、`package.json` 之 `version`、`script.txt`、`dist/`、`docs/`、AHK 腳本語意、各匯出之名稱與回傳形狀(只更嚴格拒絕,已記入 README).
 **待使用者裁示**:`init` 之非函數拒絕(原靜默忽略,與 R10 規則 7「讀取範圍不變」並存,本輪採最小改動);`count`／`amount` 上限 1000 與 `threshold` 範圍 [-1,1] 之取值(理由見規則 R13-6).
-**mk1179 行為收嚴(已於 README〈Breaking changes〉載明,待使用者確認)**:`runScp` 之腳本檔頂層為 JSON `null`(及數字、字串、布林)原只印「無內容」而靜默返回,現拒絕(`invalid script: must be an object or an array of objects`),空陣列仍為無內容;`steps` 給了而非陣列原視為空,現拒絕;座標等無效原於執行到該步才拋(已點擊之步驟不可收回),現於任何點擊前拒絕且不發 `onTrace` 事件(原為 `start`→`error`).**待裁示(皆未改)**:單一字元主鍵 `{`、`^`、`!`、`#` 照原樣輸出之處置(保留／包成 `{^}` 等／拒絕);`SPECIALS` 表補 `scroll_lock`.
+**mk1179 行為收嚴(已於 README〈Breaking changes〉載明,待使用者確認)**:`runScp` 之腳本檔頂層為 JSON `null`(及數字、字串、布林)原只印「無內容」而靜默返回,現拒絕(`invalid script: must be an object or an array of objects`),空陣列仍為無內容;`steps` 給了而非陣列原視為空,現拒絕;座標等無效原於執行到該步才拋(已點擊之步驟不可收回),現於任何點擊前拒絕且不發 `onTrace` 事件(原為 `start`→`error`).
 
 ## opt 與腳本數值之檢測(規則R10,mk896,排程第 896 項,2026-12-04;`version` 未動)
 
@@ -145,6 +145,15 @@
 ## 驗證紀錄
 
 - 歷輪紀錄(只搬移、未改寫;需要某輪之細節時以代號或日期 Grep,不必整份讀入):`sgud/state/state_rounds_20261229.md`(2026-12-28 兩輪)、`sgud/state/state_rounds_20261228.md`(2026-12-14～12-15 三輪)、`sgud/state/state_rounds_20261222.md`(更早之 6 段).
+
+- 2026-12-30(fb1927;規則 R16-1、R16-6、R16-10、R17-1;`version` 未動;主機,非沙箱):
+  - 外審 5 條:4 條屬實;1 條(指不到目標之連結)之現象與所述不同,實測為錄完才失敗,依裁定之目標行為修正.另跟隨 wsemi 1.9.132 之上層資料夾名稱訊息.
+  - 全套(定稿碼)396 passing／13 pending／1 failing:失敗者為 `unit-npmPack` 之 P9〈.npmignore首段完整抄錄.gitignore〉,`.npmignore` 第 3 列其後由主控同步為 `test/_tmp*`,該檔 8 案全綠;發布前另跑全套.pending 為實機測試(R09 之開關未開)12 案,另 1 案為檔案之符號連結(本機無建立之權限;同一行為另以替身驗).
+  - 受影響之 4 個測試檔對改前之 `src`:63 passing／6 failing(1 案為相依之訊息改變);4 項修正逐一改回,皆轉紅.同 4 檔連跑 20 次皆 0 失敗(各 70 passing／1 pending).
+  - 機械變異(改動行 37 項)判殺 35、逾時 0;存活 2 項補案後判殺.啟動守門於變異期間攔下 0 次.
+  - eslint:本輪改動 0 錯誤;readme-lint、private-guard、eol-check 通過.
+  - 發布前複驗(主控):寫檔目標之檢測以 700 組隨機路徑(檔、夾、目錄連結、懸空連結、缺上層)對照實際寫檔之結果,兩種寫檔方式皆 0 違反(改前之原始碼:通過檢測而寫不進去 25 組).
+  - 未做:以 AutoHotkey 實際錄製;檔案之符號連結之實測.
 
 - 2026-12-29(mk1842;規則 R17、R16-4、R16-9;`version` 未動;主機,非沙箱):
   - 外審 7 條皆重現:修 6 條,1 條(其他平台之名稱檢核)為文件未寫明平台,只改文件;另將 `compare`、`screen` 之第三方套件錯誤改為固定訊息.
